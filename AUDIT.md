@@ -16,8 +16,9 @@ Estado actual:
 - `git-delta` no se despliega porque `delta` no está instalado.
 - Keybindings: `Super+F` = full width; `Super+Alt+F` = fullscreen real.
 - 57 pruebas pasaron, 0 fallaron, 1 omitida (ShellCheck no instalado).
-- **Pendiente crítico:** reescribir el historial público para eliminar claves
-  SSH antiguas y rotarlas. No se ejecutó ni se actualizó GitHub.
+- **Limpieza histórica:** completada localmente; cuatro rutas privadas
+  eliminadas con `git-filter-repo`. La publicación en GitHub queda pendiente
+  en el momento de crear este documento.
 
 ## 2. Estado inicial y problemas corregidos
 
@@ -30,7 +31,7 @@ Estado actual:
 | 5 | OpenCode se trataba como paquete pacman | Segunda copia frente a mise | Instalador omite `gh`, `opencode`, `uv` de mise |
 | 6 | Documentación decía que Stow no estaba instalado | Estado falso | Actualizada al despliegue real |
 | 7 | Rollback interpretaba encabezados como pares | Podía copiar a rutas incorrectas | Filtra solo respaldos dentro del backup |
-| 8 | Historial con claves SSH privadas | Exposición pública | Backup y plan preparados; reescritura pendiente |
+| 8 | Historial con claves SSH privadas | Exposición pública | Historial reescrito localmente; cuatro rutas eliminadas |
 | 9 | `LATEST` apuntaba a un backup viejo | Recuperación confusa | Apunta al backup más reciente (`hypr`) |
 | 10 | Keybindings de full width/fullscreen invertidos | Comportamiento no deseado | `hypr/bindings.lua` con `o.rebind` |
 
@@ -120,36 +121,35 @@ Verificación:
 Estado actual del árbol: sin claves privadas, `.env`, `service.json` ni
 `auth.json` versionados.
 
-Hallazgo crítico: el historial público contiene dos claves SSH OpenSSH
-distintas, sin cifrar, en cuatro rutas históricas (dos pares duplicados entre
-`i3/` y `OldFiles/`). Fueron introducidas en 2022, eliminadas del árbol en 2025
-y siguen en commits ancestros. No se reproducen aquí sus rutas ni contenido para
-no ampliar la exposición; están en el informe privado de la sesión.
+Limpieza histórica completada localmente. El historial anterior contenía dos
+claves SSH OpenSSH distintas, sin cifrar, en cuatro rutas históricas (dos pares
+duplicados entre `i3/` y `OldFiles/`). Se eliminaron exclusivamente esas cuatro
+rutas con `git-filter-repo` 2.47.0-3 y `--invert-paths`; no se filtraron otros
+directorios ni nombres `.ssh`.
 
-Preparación realizada:
+Resultado de la reescritura:
 
-- Backup completo fuera del repo:
-  `~/.dotfiles-history-backup/20261115-081124/` (modo 700, archivos 600).
-- Incluye mirror bare, bundle `--all`, árbol de trabajo y manifiestos.
-- Verificado: `git fsck --full` limpio, `git bundle verify` OK, HEAD del mirror
-  coincide con `0c3ff98`, refs idénticas.
-- `git-filter-repo` **no está instalado**; está disponible en `extra`
-  (2.47.0-3). No se instaló.
-- Plan exacto en el backup (`PLAN.md`). No se ejecutó la reescritura ni ningún
-  `push --force`.
+- Commit reescrito: `6f72d6d`; el commit documental se añade encima.
+- 72 commits conservados: 54 reescritos y 18 sin cambios.
+- Árbol de archivos idéntico al anterior: `69c7652...`.
+- `git fsck --full`: sin errores; sin objetos no alcanzables.
+- Las cuatro rutas dan 0 en `git log --all --full-history` y en
+  `git rev-list --objects --all`.
+- Escaneo de 2.333 blobs: 0 cabeceras de clave privada y 0 tokens.
+- Backup previo en
+  `~/.dotfiles-history-backup/20261115-pre-filter-rewrite/` (700/600), con
+  bundle, mirror, árbol de trabajo, manifiesto y recuperación; verificado con
+  `git bundle verify` y `git fsck`.
 
-Pendiente de autorización:
+Estado de GitHub: este documento se commitea antes de publicar. El remoto aún
+conserva la historia anterior (`0c3ff98`) y se actualiza inmediatamente después
+con un push protegido por lease. La reescritura no garantiza la purga inmediata
+de objetos antiguos conservados por GitHub ni por forks externos; las claves
+deben rotarse igualmente.
 
-1. Instalar `git-filter-repo`.
-2. Reescribir solo las cuatro rutas con `--invert-paths`.
-3. Verificar que no queden objetos ni refs con esas rutas.
-4. Rotar/revocar las claves SSH afectadas.
-5. Actualizar GitHub con `git push --force-with-lease origin master`.
-6. Avisar a otros clones: deben re-clonar o hacer reset.
-
-La reescritura cambia todos los hashes y GitHub puede conservar objetos antiguos
-hasta su recolección. Rotar las claves es obligatorio aunque se limpie el
-historial.
+Consecuencias para otros clones: todos los hashes reescritos son nuevos; deben
+re-clonar o resetear su `master` a la nueva historia. No deben mezclar la
+historia antigua, porque reintroduciría las rutas eliminadas.
 
 ## 8. Backups
 
@@ -158,6 +158,9 @@ historial.
 | `20261114-074343-bash` | `.bashrc`, `.bash_profile`, `original-files/`, manifiesto | 700 |
 | `20261114-074832-global` | solo manifiesto; no hubo conflictos | 700 |
 | `20261115-080708` | `bindings.lua` original y manifiesto | 700 |
+| `20261115-081124` | backup integral previo, mirror, bundle y plan | 700 |
+| `20261115-081704-post-commit` | bundle posterior al commit `ce543ce` | 700 |
+| `20261115-pre-filter-rewrite` | bundle, mirror, worktree, manifiestos y recuperación | 700 |
 | `LATEST` | apunta a `20261115-080708` | enlace |
 
 Los originales de Bash y el `bindings.lua` se conservan; no se borraron. El
@@ -184,6 +187,9 @@ todos los backups y filtra encabezados y líneas informativas.
 | Dispatchers `maximized` y `fullscreen` | `fullscreen=1` y `2`, toggle OK |
 | Archivos base de Omarchy | regulares e intactos |
 | `git diff --check` | OK |
+| `git fsck --full` tras la reescritura | sin errores |
+| Rutas privadas en todo el historial | 0/4 |
+| Escaneo de objetos históricos | 2.333 blobs; 0 claves privadas; 0 tokens |
 | Secretos en el árbol actual | ninguno |
 
 Omitidas:
@@ -194,15 +200,19 @@ Omitidas:
 - Prueba de pulsación física de teclas: no se enviaron eventos reales; se
   validaron registro y dispatcher.
 
-## 10. Estado Git y pendientes
+## 10. Estado Git y publicación
 
-- Rama `master`; el remoto sigue en la historia antigua.
-- Los cambios de esta fase se commitearán localmente, sin push.
-- No se modificó GitHub, no se reescribió historia y no se rotaron claves.
-- No se instalaron paquetes nuevos.
+- Rama `master`; el commit reescrito es `6f72d6d` y el commit documental se
+  añade encima.
+- `git-filter-repo` retiró `origin` como protección; se reañade para publicar.
+- Publicación: `git push --force-with-lease=refs/heads/master:0c3ff98... origin master`.
+- Después del push, `origin/master` debe coincidir con HEAD y `master` queda
+  con upstream configurado.
 - No se restauró ningún backup.
-- El repo no se declara terminado hasta completar la limpieza histórica y la
-  actualización remota autorizada.
+- Rotar o revocar las claves SSH afectadas sigue siendo obligatorio: la
+  reescritura no invalida las claves que ya estuvieron expuestas.
+- GitHub puede conservar objetos antiguos hasta su recolección, y los forks
+  externos mantienen su propia historia hasta que se actualicen o eliminen.
 
 ## 11. Comandos de referencia
 
@@ -218,6 +228,10 @@ hyprctl reload
 hyprctl configerrors
 hyprctl binds -j | jq '.[] | select((.key|ascii_downcase)=="f") | {modmask,description}'
 
-# Limpieza histórica: NO ejecutar sin autorización
-# Ver ~/.dotfiles-history-backup/20261115-081124/PLAN.md
+# Publicación protegida (solo con autorización)
+# No ejecutar fetch antes del push: recrearía la historia antigua localmente.
+git remote add origin https://github.com/IsaiasCarrion/dotfiles.git
+git push --force-with-lease=refs/heads/master:0c3ff984d41371cda49c117f1f9ef31c9cad9961 origin master
+git fetch origin
+git branch --set-upstream-to=origin/master master
 ```
