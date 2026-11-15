@@ -42,6 +42,7 @@ personalizar, usá `~/.config/` y las rutas de usuario que Omarchy documenta.
 | `git` | `~/.gitconfig`, `~/.gitignore_global` | Complementos sobre el Git de Omarchy; identidad local |
 | `git-delta` | `~/.config/git/delta.gitconfig` | Pager opcional; solo si `delta` existe |
 | `opencode` | `~/.config/opencode/*.jsonc`, `AGENTS.md` | Configuración global V2 que se fusiona sobre la de Omarchy |
+| `hypr` | `~/.config/hypr/bindings.lua` | Solo overrides personales de keybindings; no reemplaza los defaults |
 
 ## Qué NO administra
 
@@ -53,7 +54,10 @@ personalizar, usá `~/.config/` y las rutas de usuario que Omarchy documenta.
   `chsh`.
 - **Docker**: Omarchy lo instala por defecto; el repo no lo reinstala ni lo
   habilita. Podman queda como opción en `packages/optional.txt`.
-- **Escritorio, Hyprland, Omarchy shell y temas**: nunca se stowean.
+- **Escritorio, Hyprland, Omarchy shell y temas**: nunca se stowean. La única
+  excepción acotada es `hypr/bindings.lua`, el archivo de overrides que Omarchy
+  carga después de sus defaults; no contiene `hyprland.lua` ni configuración
+  base.
 
 ## Cómo se combinan Bash y Omarchy
 

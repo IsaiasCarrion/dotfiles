@@ -27,7 +27,7 @@ ghostty +validate-config
 
 ## Zed
 
-- Paquete: `zed` (`extra`).
+- Paquete: `zed` (`extra`). En este equipo **no está instalado** actualmente.
 - Datos personales: `~/.config/zed/` y `~/.local/share/zed/` **no se tocan**.
 - El repositorio no versiona configuración de Zed; si más adelante querés
   administrarla, creá un paquete Stow aparte después de revisar que no tenga
@@ -43,8 +43,8 @@ En Arch el paquete `zed` instala `/usr/bin/zeditor`; `~/.bashrc` crea el alias
 
 ## OpenCode
 
-- Paquete: `opencode` (`extra`, V2). En Omarchy se usa el binario 2.x que
-  provee mise; el instalador no agrega el paquete pacman encima.
+- Paquete: `opencode` (`extra`, V2). En este equipo se usa OpenCode 2.3.0 vía
+  mise; el instalador no agrega el paquete pacman encima.
 - Configuración del repo: `opencode/.config/opencode/*.jsonc` y `AGENTS.md`.
 - Omarchy aporta `~/.config/opencode/opencode.json` y `cli.json`; el repo se
   fusiona sobre ellos sin reemplazarlos. Detalle: [opencode.md](opencode.md).
@@ -110,3 +110,5 @@ Nunca ejecuta `netbird up` ni maneja setup keys.
 | OBS Studio | Opcional | `--with-optional` | `omarchy update` |
 | Podman | Opcional | `--with-optional` | `omarchy update` |
 | NetBird | Opcional AUR | `install-netbird.sh` | `install-netbird.sh --update` |
+
+Inventario de paquetes, plugins y estado local: [inventory.md](inventory.md).

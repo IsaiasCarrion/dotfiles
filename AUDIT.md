@@ -1,339 +1,223 @@
-# Auditoría y migración a Omarchy 4.5
+# Auditoría y estado final — Omarchy 4.5
 
-Fecha: 2026-11-14. Objetivo: dejar este repositorio autosuficiente en **Omarchy
-4.5.0-3 (Arch Linux)** con Bash, GNU Stow, Ghostty, Zed, Obsidian, OpenCode y
-Git, dejando que Omarchy administre el escritorio, el tema de la terminal,
-Starship, los valores por defecto de Bash y la configuración base de Git.
+Fecha: 2026-11-15. Alcance: `~/dotfiles`, su despliegue GNU Stow y la
+integración con Omarchy 4.5.0-3 (Arch Linux, Hyprland 0.56.2, Wayland).
 
-> Esta fase fue **de solo lectura sobre el sistema real**. No se instaló ningún
-> paquete, no se creó ningún enlace en `$HOME`, no se modificó ningún archivo de
-> Omarchy y no se hizo ningún commit. Todas las pruebas de despliegue corrieron
-> en un `HOME` temporal bajo `mktemp`.
+## 1. Resumen ejecutivo
 
-## 1. Estado inicial encontrado
+El repositorio está limpio, desplegado y probado. Omarchy conserva la propiedad
+de Hyprland, Ghostty, Starship, Bash base, Git base, OpenCode base y Docker. El
+repo solo aporta capas personales mediante paquetes Stow pequeños.
 
-- Distribución: Omarchy 4.5.0-3, basada en Arch, sesión Hyprland/Wayland.
-- Shell: Bash 5.3.20 (`/usr/bin/bash`), ya era la shell de login.
-- Terminal: Ghostty 1.4.0+omarchy.1. Omarchy entrega su configuración y paleta:
-  `~/.config/ghostty/config` carga
-  `~/.local/state/omarchy/current/theme/ghostty.conf`; no existe una línea
-  estática `theme =`.
-- Omarchy ya provee y configura: Hyprland, la shell/barra de Omarchy, Themes,
-  Starship, Bash (`/usr/share/omarchy/default/bash/`), la configuración base de
-  Git (`~/.config/git/config`), la configuración base de OpenCode, Docker,
-  `yay`, `mise`, `ghostty`, `obsidian`, `zoxide`, `fzf`, `bat`, `eza`, `fd`,
-  `ripgrep`, `tmux`, `neovim`, `python` y más.
-- `gh` (2.104.0), `opencode` (2.3.0) y `uv` (0.13.8) están instalados mediante la
-  configuración mise de Omarchy (`/etc/mise/conf.d/omarchy-tools.toml`), no por
-  pacman.
-- El repositorio conservaba la forma de su etapa anterior (CachyOS/DMS/Fedora):
-  un paquete Stow `ghostty/`, otro `starship/`, una paleta estática de Ghostty en
-  `assets/ghostty/dankcolors`, `scripts/set-shell.sh`,
-  `scripts/install-docker.sh` y documentación específica de CachyOS.
-- Conflictos reales en `$HOME`: `~/.bashrc` y `~/.bash_profile` existen como
-  archivos reales. `~/.gitconfig`, `~/.config/bash/pacman.sh` y
-  `~/.config/opencode/opencode.jsonc` todavía no existen.
-- No están instalados `stow`, `zed`, `7zip`, `tree` ni `git-delta`. `opencode` y
-  `gh` sí están disponibles en `PATH` vía mise.
+Estado actual:
 
-## 2. Problemas encontrados
+- 5 paquetes Stow desplegados: `bash`, `bash-arch`, `git`, `opencode`, `hypr`.
+- 10 enlaces válidos; ninguno roto.
+- `git-delta` no se despliega porque `delta` no está instalado.
+- Keybindings: `Super+F` = full width; `Super+Alt+F` = fullscreen real.
+- 57 pruebas pasaron, 0 fallaron, 1 omitida (ShellCheck no instalado).
+- **Pendiente crítico:** reescribir el historial público para eliminar claves
+  SSH antiguas y rotarlas. No se ejecutó ni se actualizó GitHub.
 
-| # | Problema | Riesgo | Corrección |
+## 2. Estado inicial y problemas corregidos
+
+| # | Problema | Impacto | Corrección |
 |---|---|---|---|
-| 1 | El repo traía su propia config y paleta de Ghostty | Pisaría el tema dinámico de Omarchy | Se eliminaron `ghostty/` y la paleta; las preferencias personales son opcionales y nunca tocan tema/color |
-| 2 | El repo traía una config de Starship | Duplica el valor por defecto de Omarchy | Se eliminó `starship/`; Starship queda en manos de Omarchy |
-| 3 | `deploy-dotfiles.sh` stoweaba `ghostty` y `starship` | Competía por archivos de Omarchy | Despliega solo `bash`, `bash-arch`, `git`, `opencode` (+ `git-delta` opcional) |
-| 4 | `.bashrc` reinicializaba Starship/zoxide/fzf y cargaba `/etc/bashrc` de Fedora | Inicialización duplicada y archivo global incorrecto | Carga `env-bootstrap` y `default/bash/rc` de Omarchy; conserva solo agregados personales |
-| 5 | `.gitconfig` fijaba identidad y duplicaba ajustes de Omarchy | Divergencia y filtración de datos | Reducido a complementos portables; la identidad queda en Omarchy/config local |
-| 6 | `github-cli` figuraba como dependencia pacman | Duplica el `gh` de mise | Se eliminó de los manifiestos |
-| 7 | `opencode` y `uv` se trataban como paquetes pacman | Instalaría una segunda copia junto a mise | El instalador omite las herramientas declaradas por mise de Omarchy |
-| 8 | Existía `scripts/set-shell.sh` | Innecesario: Omarchy ya usa Bash | Eliminado |
-| 9 | Existía `scripts/install-docker.sh` | Omarchy ya provee Docker | Eliminado; Podman pasa a opcionales |
-| 10 | Docs de CachyOS/DMS y un doc obsoleto de hardening | Instrucciones engañosas | Eliminados; reemplazados por guías de Omarchy, Stow, Ghostty, reinstalación y post-instalación |
-| 11 | No había suite de pruebas offline | Las regresiones se descubrían recién al desplegar | Se agregó `scripts/test.sh` con HOMEs temporales |
-| 12 | `verify.sh` asumía que todo venía de pacman | Falsos negativos con comandos de mise | Las comprobaciones de aplicaciones aceptan un comando funcional en `PATH` |
-| 13 | Los ajustes personales de Ghostty no tenían un camino seguro | Riesgo de editar a mano la config de Omarchy | Se agregó `scripts/ghostty-personal.sh` con bloque marcado, respaldo, `--dry-run` y `--remove` |
+| 1 | Restos de CachyOS/DMS/Fedora en scripts y docs | Instrucciones incorrectas | Eliminados; reemplazados por guías de Omarchy 4.5 |
+| 2 | Paquetes Stow `ghostty` y `starship` | Competían con archivos de Omarchy | Eliminados; Omarchy conserva la propiedad |
+| 3 | `.bashrc` reinicializaba Starship/zoxide/fzf | Duplicación y errores | Carga `env-bootstrap` y `default/bash/rc` una vez |
+| 4 | Git duplicaba identidad y configuración base | Precedencia confusa | `.gitconfig` es complemento; identidad en Omarchy |
+| 5 | OpenCode se trataba como paquete pacman | Segunda copia frente a mise | Instalador omite `gh`, `opencode`, `uv` de mise |
+| 6 | Documentación decía que Stow no estaba instalado | Estado falso | Actualizada al despliegue real |
+| 7 | Rollback interpretaba encabezados como pares | Podía copiar a rutas incorrectas | Filtra solo respaldos dentro del backup |
+| 8 | Historial con claves SSH privadas | Exposición pública | Backup y plan preparados; reescritura pendiente |
+| 9 | `LATEST` apuntaba a un backup viejo | Recuperación confusa | Apunta al backup más reciente (`hypr`) |
+| 10 | Keybindings de full width/fullscreen invertidos | Comportamiento no deseado | `hypr/bindings.lua` con `o.rebind` |
 
-## 3. Cambios realizados
+## 3. Propiedad de configuraciones
 
-### 3.0 Decisiones de arquitectura
+### Omarchy administra
 
-- **Omarchy manda en el sistema**: escritorio, temas, Ghostty, Starship, Bash,
-  configuración base de Git/OpenCode y Docker no se versionan ni se pisan.
-- **El repositorio solo aporta capas personales** mediante paquetes Stow
-  pequeños; no reemplaza archivos completos de Omarchy.
-- **mise es la fuente de verdad** para `gh`, `opencode` y `uv` en Omarchy. El
-  instalador y `verify.sh` los reconocen y evitan el paquete pacman duplicado.
-- **Ghostty conserva el tema predeterminado**; las preferencias personales son
-  opt-in, sin claves de tema/color, con respaldo y `--remove`.
-- **Nunca se usa `stow --adopt`**: los conflictos se mueven a
-  `~/.dotfiles-backup/<timestamp>/`, nunca se sobrescriben en silencio.
-- **Bash es la shell objetivo**; no hay `chsh`, Fish ni Zsh.
+- Hyprland base (`/usr/share/omarchy/default/hypr` y
+  `/usr/share/omarchy/config/hypr`), shell de Omarchy, temas y barra.
+- Ghostty (`~/.config/ghostty/config` y tema dinámico).
+- Starship (`~/.config/starship.toml` e init de Bash).
+- Bash base (`/usr/share/omarchy/default/bash/{env-bootstrap,rc}`).
+- Git base (`~/.config/git/config`).
+- OpenCode base (`~/.config/opencode/opencode.json`, `cli.json`,
+  `service.json`).
+- Docker, `yay`, `mise`, `gh`, `opencode`, `uv` y utilidades de terminal.
 
-### 3.1 Límites de propiedad de Omarchy
+### El repositorio administra
 
-Documentado en `docs/omarchy.md`. Omarchy administra y este repositorio **no**
-gestiona:
+| Paquete | Archivos | Notas |
+|---|---|---|
+| `bash` | `.bashrc`, `.bash_profile` | Carga Omarchy y agrega funciones personales |
+| `bash-arch` | `pacman.sh` | `pacup`, `pkgs`, `pkgrm`, `pkgclean` |
+| `git` | `.gitconfig`, `.gitignore_global` | Complemento; identidad no versionada |
+| `opencode` | `opencode.jsonc`, `dcp.jsonc`, `AGENTS.md`, plantilla | Se fusiona sobre la base |
+| `hypr` | `bindings.lua` | Solo overrides; no reemplaza defaults |
 
-- Hyprland, la shell/barra de Omarchy, temas, atajos y monitores.
-- `~/.config/ghostty/config` y el archivo de tema activo.
-- `~/.config/starship.toml`.
-- Los valores por defecto de Bash y el bootstrap de entorno en
-  `/usr/share/omarchy/`.
-- La configuración base de Git en `~/.config/git/config`.
-- El `~/.config/opencode/opencode.json` base de OpenCode (actualizaciones
-  desactivadas).
-- Docker y el conjunto base de paquetes.
-
-### 3.2 Shell
-
-- `bash/.bashrc` ahora:
-  - carga `/usr/share/omarchy/default/bash/env-bootstrap`;
-  - carga `$OMARCHY_PATH/default/bash/rc` exactamente una vez;
-  - carga `~/.config/bash/pacman.sh`;
-  - conserva solo alias personales, ajustes independientes del prompt y agregados
-    de `PATH`;
-  - no vuelve a inicializar Starship, zoxide ni fzf.
-- `bash/.bash_profile` carga `~/.bashrc` una sola vez.
-- `bash-arch/.config/bash/pacman.sh` aporta ayudas específicas de Arch.
-
-### 3.3 Git
-
-- `git/.gitconfig` complementa la config de Omarchy en
-  `~/.config/git/config`.
-- No fija nombre, email ni clave de firma.
-- Conserva el credential helper portable de `gh` y valores personales que no
-  chocan con Omarchy.
-- `git-delta` sigue siendo opcional: su paquete Stow se despliega solo cuando
-  existe `delta`.
-
-### 3.4 OpenCode
-
-- `opencode/.config/opencode/opencode.jsonc` se superpone a
-  `opencode.json` de Omarchy (OpenCode fusiona las configs globales; no las
-  reemplaza).
-- Se preservan `AGENTS.md`, `dcp.jsonc` y el ejemplo de OmniRoute.
-- `opencode` se usa tal como lo provee Omarchy vía mise; no se instala el paquete
-  pacman encima.
-
-### 3.5 Ghostty
-
-- Stow no despliega ninguna config ni paleta de Ghostty.
-- `assets/ghostty/personal.conf` contiene solo preferencias personales neutras
-  respecto al tema.
-- `scripts/ghostty-personal.sh`:
-  - rechaza claves de tema/color;
-  - agrega un único bloque delimitado por marcadores a
-    `~/.config/ghostty/config`;
-  - respalda el archivo original;
-  - admite `--dry-run` y `--remove`;
-  - es idempotente y preserva la línea `config-file` del tema de Omarchy.
-
-### 3.6 Paquetes
-
-- Los manifiestos son solo Arch/Omarchy y no contienen entradas de
-  Fedora/COPR/Flatpak.
-- `install-packages.sh`:
-  - instala solo lo ausente con `pacman -S --needed --noconfirm`;
-  - nunca actualiza el sistema implícitamente;
-  - omite los paquetes que Omarchy provee mediante mise;
-  - verifica disponibilidad antes de instalar y falla con un mensaje claro si la
-    base de datos de sync está vieja.
-- `gh` se eliminó de los manifiestos porque Omarchy lo provee vía mise.
-
-### 3.7 Herramientas y documentación
-
-- Se agregó `scripts/test.sh` (53 comprobaciones offline, HOMEs temporales).
-- `verify.sh` detecta si `gh`, `opencode` o `uv` están disponibles por mise y
-  avisa si además se instaló el paquete pacman equivalente.
-- Se agregaron docs: `docs/omarchy.md`, `docs/ghostty.md`, `docs/stow.md`,
-  `docs/reinstall.md`, `docs/post-install.md`.
-- Se reescribieron `README.md`, `AUDIT.md`, `docs/applications.md` y
-  `docs/opencode.md`.
-
-## 4. Archivos agregados, modificados y eliminados
-
-### Agregados
-
-- `assets/ghostty/personal.conf`
-- `scripts/ghostty-personal.sh`
-- `scripts/test.sh`
-- `docs/omarchy.md`
-- `docs/ghostty.md`
-- `docs/stow.md`
-- `docs/reinstall.md`
-- `docs/post-install.md`
-
-### Modificados
-
-- `README.md`
-- `AUDIT.md`
-- `bootstrap.sh`
-- `bash/.bashrc`
-- `bash/.bash_profile`
-- `git/.gitconfig`
-- `packages/base.txt`
-- `packages/common.txt`
-- `packages/apps.txt`
-- `packages/optional.txt`
-- `scripts/bootstrap.sh`
-- `scripts/lib.sh`
-- `scripts/install-packages.sh`
-- `scripts/deploy-dotfiles.sh`
-- `scripts/verify.sh`
-- `scripts/diagnose-system.sh`
-- `scripts/install-addy-skills.sh`
-- `docs/applications.md`
-- `docs/opencode.md`
-
-### Eliminados
-
-- `ghostty/.config/ghostty/config`
-- `starship/.config/starship.toml`
-- `assets/ghostty/dankcolors`
-- `scripts/set-shell.sh`
-- `scripts/install-docker.sh`
-- `docs/cachyos-post-install.md`
-- `docs/cachyos-reinstall.md`
-- `docs/dms.md`
-
-## 5. Manifiesto definitivo de paquetes
+## 4. GNU Stow desplegado
 
 ```
-base:     stow curl jq 7zip
-common:   bash-completion ripgrep fzf fd bat eza zoxide starship tmux neovim
-          tree python uv git-delta
-apps:     ghostty zed opencode obsidian
-optional: go rust podman obs-studio
+~/.bashrc                                      -> dotfiles/bash/.bashrc
+~/.bash_profile                                -> dotfiles/bash/.bash_profile
+~/.config/bash/pacman.sh                       -> dotfiles/bash-arch/.config/bash/pacman.sh
+~/.gitconfig                                   -> dotfiles/git/.gitconfig
+~/.gitignore_global                            -> dotfiles/git/.gitignore_global
+~/.config/opencode/AGENTS.md                   -> dotfiles/opencode/.../AGENTS.md
+~/.config/opencode/dcp.jsonc                   -> dotfiles/opencode/.../dcp.jsonc
+~/.config/opencode/opencode.jsonc              -> dotfiles/opencode/.../opencode.jsonc
+~/.config/opencode/opencode.omniroute.example.jsonc -> dotfiles/opencode/.config/opencode/opencode.omniroute.example.jsonc
+~/.config/hypr/bindings.lua                    -> dotfiles/hypr/.config/hypr/bindings.lua
 ```
 
-Notas:
+`.stowrc` usa `--no-folding`. No se usó `stow --adopt`, `-D` ni `-R` durante
+esta fase. La simulación posterior al despliegue no muestra cambios pendientes.
 
-- Omarchy ya provee bash, git, curl, tar, gzip, unzip, findutils, util-linux,
-  sudo y ca-certificates, así que no se repiten.
-- `gh` lo provee Omarchy mediante mise y está ausente a propósito.
-- `uv`, `opencode` y `gh` los omite el instalador en Omarchy porque mise los
-  provee; siguen en los manifiestos para instalaciones de Arch puro.
-- `docker` no figura: lo provee Omarchy. Podman es opcional.
+`git-delta` queda omitido: `delta` no está instalado y el `include` de
+`~/.config/git/delta.gitconfig` se ignora sin error. No hay `core.pager`
+definido; Git usa `less`.
 
-## 6. Estructura final de Stow
+## 5. Bash, Git y OpenCode
 
+- `bash/.bashrc`: carga `env-bootstrap` siempre, corta si no es interactivo,
+  carga `default/bash/rc` una vez y agrega solo lo personal. No duplica
+  Starship, zoxide ni fzf.
+- `bash/.bash_profile`: carga `.bashrc` una vez.
+- Git: identidad desde Omarchy; helper `!gh auth git-credential`; includes
+  opcionales `delta` y `~/.gitconfig.local`.
+- OpenCode: base de Omarchy intacta; `opencode.jsonc` se fusiona encima.
+- DCP 3.2.0 está declarado una sola vez, con `autoUpdate: false`, y cacheado en
+  `~/.cache/opencode/npm/@tarquinen/opencode-dcp@3.2.0`. No se versiona la
+  caché. Ponytail 4.7.3 es V1-only y no se usa.
+
+## 6. Hyprland: keybindings
+
+Archivo versionado: `hypr/.config/hypr/bindings.lua`, cargado por
+`~/.config/hypr/hyprland.lua` después de los defaults de Omarchy.
+
+```lua
+o.rebind("SUPER + F", "Full width", hl.dsp.window.fullscreen({ mode = "maximized" }))
+o.rebind("SUPER + ALT + F", "Full screen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 ```
-dotfiles/
-├── .stowrc
-├── bash/                 → ~/.bashrc, ~/.bash_profile
-├── bash-arch/            → ~/.config/bash/pacman.sh
-├── git/                  → ~/.gitconfig, ~/.gitignore_global
-├── git-delta/            → ~/.config/git/delta.gitconfig (solo si existe delta)
-└── opencode/             → ~/.config/opencode/{opencode.jsonc,dcp.jsonc,
-                             AGENTS.md,opencode.omniroute.example.jsonc}
-```
 
-`ghostty`, `starship` y el escritorio de Omarchy están deliberadamente ausentes.
+Verificación:
 
-## 7. Pruebas ejecutadas
+- `hyprctl reload` → `ok`.
+- `hyprctl configerrors` → vacío.
+- `hyprctl binds -j`: `Super+F` = `Full width` (una sola entrada), `Super+Alt+F`
+  = `Full screen` (una sola entrada). No quedan bindings duplicados.
+- Dispatcher probado en una ventana temporal: `maximized` → `fullscreen=1` y
+  vuelve a 0; `fullscreen` → `fullscreen=2` y vuelve a 0.
+- `wtype` no disparó los binds (el teclado virtual no se comporta como teclado
+  físico en esta sesión); por eso la prueba fue registro + dispatcher, no
+  pulsación sintética.
 
-Todas las pruebas de despliegue usaron HOMEs temporales. No se tocó el `$HOME`
-real y nunca se creó `~/.dotfiles-backup`.
+## 7. Seguridad e historial
 
-| Prueba | Resultado |
+Estado actual del árbol: sin claves privadas, `.env`, `service.json` ni
+`auth.json` versionados.
+
+Hallazgo crítico: el historial público contiene dos claves SSH OpenSSH
+distintas, sin cifrar, en cuatro rutas históricas (dos pares duplicados entre
+`i3/` y `OldFiles/`). Fueron introducidas en 2022, eliminadas del árbol en 2025
+y siguen en commits ancestros. No se reproducen aquí sus rutas ni contenido para
+no ampliar la exposición; están en el informe privado de la sesión.
+
+Preparación realizada:
+
+- Backup completo fuera del repo:
+  `~/.dotfiles-history-backup/20261115-081124/` (modo 700, archivos 600).
+- Incluye mirror bare, bundle `--all`, árbol de trabajo y manifiestos.
+- Verificado: `git fsck --full` limpio, `git bundle verify` OK, HEAD del mirror
+  coincide con `0c3ff98`, refs idénticas.
+- `git-filter-repo` **no está instalado**; está disponible en `extra`
+  (2.47.0-3). No se instaló.
+- Plan exacto en el backup (`PLAN.md`). No se ejecutó la reescritura ni ningún
+  `push --force`.
+
+Pendiente de autorización:
+
+1. Instalar `git-filter-repo`.
+2. Reescribir solo las cuatro rutas con `--invert-paths`.
+3. Verificar que no queden objetos ni refs con esas rutas.
+4. Rotar/revocar las claves SSH afectadas.
+5. Actualizar GitHub con `git push --force-with-lease origin master`.
+6. Avisar a otros clones: deben re-clonar o hacer reset.
+
+La reescritura cambia todos los hashes y GitHub puede conservar objetos antiguos
+hasta su recolección. Rotar las claves es obligatorio aunque se limpie el
+historial.
+
+## 8. Backups
+
+| Backup | Contenido | Permisos |
+|---|---|---|
+| `20261114-074343-bash` | `.bashrc`, `.bash_profile`, `original-files/`, manifiesto | 700 |
+| `20261114-074832-global` | solo manifiesto; no hubo conflictos | 700 |
+| `20261115-080708` | `bindings.lua` original y manifiesto | 700 |
+| `LATEST` | apunta a `20261115-080708` | enlace |
+
+Los originales de Bash y el `bindings.lua` se conservan; no se borraron. El
+procedimiento de vuelta atrás está en [docs/stow.md](docs/stow.md), recorre
+todos los backups y filtra encabezados y líneas informativas.
+
+## 9. Pruebas ejecutadas
+
+| Comprobación | Resultado |
 |---|---|
-| `bash -n` sobre `bootstrap.sh`, todos los `scripts/*.sh`, `.bashrc`, `.bash_profile`, `pacman.sh` | Pasó |
-| ShellCheck | Omitido: no está instalado (no se agregó como dependencia) |
-| Parseo JSONC de los tres archivos de OpenCode | Pasó |
-| Nombres de paquetes duplicados entre manifiestos | Ninguno |
-| Disponibilidad de paquetes en los repos oficiales de Arch | Todos disponibles |
-| Detección de mise de Omarchy (`gh`, `opencode`, `uv`) | Pasó |
-| El instalador no duplica herramientas provistas por mise | Pasó |
-| Ausencia de `stow --adopt` | Pasó |
-| Ausencia de paquetes Ghostty/Starship en el repo | Pasó |
-| El fragmento personal de Ghostty no tiene claves de tema/color | Pasó |
-| Sin referencias obsoletas a Fedora/CachyOS/DMS en scripts/paquetes | Pasó |
-| Config de Git válida y sin identidad fija | Pasó |
-| Sin `service.json`, `auth.json`, `.env` ni claves privadas en el repo | Pasó |
-| Simulación Stow en un HOME temporal vacío (GNU Stow 2.4.1 compilado en `/tmp`) | Limpia |
-| Despliegue real en un HOME temporal | Pasó |
-| Segundo despliegue idempotente | Pasó |
-| Respaldo y restauración de conflicto de `~/.bashrc` en HOME temporal | Pasó |
-| `--dry-run` no cambia nada ni crea carpeta de respaldo | Pasó |
-| Preferencias de Ghostty: aplicar, preservar tema, idempotencia, `--remove` | Pasó |
-| `./scripts/test.sh` | **53 pasaron, 0 fallaron, 1 omitido** |
-| `./scripts/verify.sh --repo` | **Pasó, 1 omitido** (`stow` del sistema ausente); detectó `gh`, `opencode` y `uv` vía mise |
-| `./bootstrap.sh --dry-run` | Código 0; solo lista paquetes ausentes |
-| `./scripts/install-packages.sh --dry-run` | Lista `stow 7zip tree git-delta zed`; omite `uv`/`opencode` |
-| `./scripts/deploy-dotfiles.sh --dry-run` | Código 0; conflictos solo `~/.bashrc` y `~/.bash_profile`; no crea respaldo |
-| `./scripts/diagnose-system.sh` | Ejecución de solo lectura correcta (Omarchy, tema, NVIDIA y Bash detectados) |
-| `$HOME` real intacto (`~/.dotfiles-backup` ausente) | Confirmado |
+| `bash -n` sobre scripts y configs Bash | 15/15 OK |
+| JSONC de OpenCode | 3/3 válidos |
+| `./scripts/test.sh` | 57 pasaron, 0 fallaron, 1 omitida |
+| Simulación Stow en HOME temporal | limpia |
+| Despliegue real en HOME temporal | OK |
+| Idempotencia del despliegue | OK (sin enlaces nuevos) |
+| Respaldo de conflicto | OK |
+| Dry-run sin efectos | OK |
+| Ghostty: tema dinámico preservado y bloque personal idempotente | OK |
+| `stow -n` en el HOME real | sin cambios pendientes |
+| 10 enlaces reales | 10/10 válidos |
+| `hyprctl reload` / `configerrors` | OK / vacío |
+| Bindings `Super+F` y `Super+Alt+F` | únicos y con descripción correcta |
+| Dispatchers `maximized` y `fullscreen` | `fullscreen=1` y `2`, toggle OK |
+| Archivos base de Omarchy | regulares e intactos |
+| `git diff --check` | OK |
+| Secretos en el árbol actual | ninguno |
 
-## 8. Pendientes
+Omitidas:
 
-- `stow` real no está instalado, así que **no** se desplegaron enlaces reales y
-  no se pudo ejercitar `verify.sh` en modo despliegue. Instalalo y desplegá
-  cuando quieras.
-- ShellCheck no está instalado. Instalalo solo si querés la comprobación más
-  estricta; `test.sh` lo informa como omitido.
-- `zed` no está instalado.
-- No se ejecutó `gh auth login`.
-- El plugin DCP de OpenCode se descarga en el primer arranque;
-  `opencode plugin list` está vacío por ahora.
-- No se hizo commit ni push.
+- ShellCheck: no instalado; no se agregó como dependencia.
+- `verify.sh` independiente: `test.sh` ya ejecuta `verify.sh --repo`. No se
+  repitió para no volver a consultar la caché de OpenCode.
+- Prueba de pulsación física de teclas: no se enviaron eventos reales; se
+  validaron registro y dispatcher.
 
-## 9. Despliegue futuro (no ejecutado en esta fase)
+## 10. Estado Git y pendientes
 
-Revisá primero y desplegá cuando estés listo:
+- Rama `master`; el remoto sigue en la historia antigua.
+- Los cambios de esta fase se commitearán localmente, sin push.
+- No se modificó GitHub, no se reescribió historia y no se rotaron claves.
+- No se instalaron paquetes nuevos.
+- No se restauró ningún backup.
+- El repo no se declara terminado hasta completar la limpieza histórica y la
+  actualización remota autorizada.
+
+## 11. Comandos de referencia
 
 ```bash
+# Estado y simulación
 cd ~/dotfiles
-
-# 1. Ver el plan sin cambiar nada.
-./bootstrap.sh --dry-run
-
-# 2. Instalar paquetes ausentes y desplegar los paquetes Stow.
-#    Los ~/.bashrc y ~/.bash_profile existentes se mueven a
-#    ~/.dotfiles-backup/<timestamp>/ (nunca se borran).
-./bootstrap.sh --yes
-
-# 3. Opcional: preferencias personales de Ghostty (nunca el tema).
-./scripts/ghostty-personal.sh --dry-run
-./scripts/ghostty-personal.sh
-
-# 4. Repetir las comprobaciones cuando quieras.
-./scripts/verify.sh
+git status
+stow -n -v -t "$HOME" bash bash-arch git opencode hypr
 ./scripts/test.sh
+
+# Recarga segura de Hyprland
+hyprctl reload
+hyprctl configerrors
+hyprctl binds -j | jq '.[] | select((.key|ascii_downcase)=="f") | {modmask,description}'
+
+# Limpieza histórica: NO ejecutar sin autorización
+# Ver ~/.dotfiles-history-backup/20261115-081124/PLAN.md
 ```
-
-El rollback está documentado en `docs/stow.md`; la reinstalación de la máquina
-en `docs/reinstall.md`.
-
-### Recuperación (después de un despliegue real)
-
-```bash
-cd ~/dotfiles
-
-# 1. Quitar los enlaces gestionados por Stow (no borra archivos del repo).
-stow -D -v bash bash-arch git opencode
-command -v delta && stow -D -v git-delta
-
-# 2. Restaurar los archivos que el despliegue respaldó.
-backup="$(readlink -f ~/.dotfiles-backup/LATEST)"
-cat "$backup/manifest.txt"
-while IFS= read -r line; do
-    orig="${line%% -> *}"
-    dest="${line#* -> }"
-    mkdir -p -- "$(dirname -- "$orig")"
-    cp -a -- "$dest" "$orig"
-done < "$backup/manifest.txt"
-```
-
-Los respaldos viven en `~/.dotfiles-backup/<timestamp>/` y nunca se versionan.
-
-## 10. Fuera de alcance
-
-- No se modifica Hyprland, la shell/barra de Omarchy, temas, monitores ni atajos.
-- No se reemplaza la configuración base de Ghostty, Starship, Bash, Git u
-  OpenCode de Omarchy.
-- No se versionan `~/.ssh`, historiales, `~/.cache`, `~/.config/gh`, entornos
-  virtuales, `~/.var` ni credenciales de OpenCode.
-- No se modifican PAM, sysctl, repositorios ni políticas de contraseñas.
-- No hay migración a Zsh/Fish; Bash es el objetivo y Omarchy ya lo usa.
-- No se hacen commits ni pushes.

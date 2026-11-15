@@ -151,6 +151,8 @@ y aplicaciones administradas. No instala, habilita ni edita nada.
 |---|---|---|
 | Paquetes base, CLI y apps | `install-packages.sh` | Sí |
 | Stow | `deploy-dotfiles.sh` | Sí |
+
+Inventario de paquetes, plugins y datos locales: [inventory.md](inventory.md).
 | Verificación | `verify.sh` | Sí |
 | Pruebas seguras | `test.sh` | No (solo lectura/HOMEs temporales) |
 | Diagnóstico | `diagnose-system.sh` | No (solo lectura) |

@@ -32,7 +32,9 @@ Por eso:
 
 Omarchy ya usa **JetBrainsMono Nerd Font**, `font-size = 9`, padding 14,
 cursor en bloque sin parpadeo y `shell-integration-features = no-cursor,ssh-env`.
-Si querés conservar preferencias propias, el repo incluye:
+En este equipo el único cambio activo es `font-size = 10`; ya está reflejado en
+`assets/ghostty/personal.conf`, pero el bloque marcado no se aplicó. Si querés
+conservar más preferencias propias, el repo incluye:
 
 - `assets/ghostty/personal.conf`: solo opciones no visuales (tamaño de fuente,
   comportamiento de ventana, scrollback y atajos).

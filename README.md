@@ -66,6 +66,7 @@ dotfiles/
 ├── git/.gitconfig                   # -> ~/.gitconfig (complemento de Omarchy)
 ├── git/.gitignore_global            # -> ~/.gitignore_global
 ├── git-delta/.config/git/delta.gitconfig  # opcional, solo si delta existe
+├── hypr/.config/hypr/bindings.lua   # -> ~/.config/hypr/bindings.lua (solo overrides)
 ├── opencode/.config/opencode/
 │   ├── opencode.jsonc               # configuración global V2 (se fusiona)
 │   ├── AGENTS.md                    # Ponytail Lite + reglas de tokens/seguridad
@@ -76,6 +77,7 @@ dotfiles/
 │   ├── omarchy.md                   # qué administra Omarchy
 │   ├── ghostty.md                   # cómo se preserva el tema
 │   ├── stow.md                      # despliegue por paquete
+│   ├── inventory.md                 # paquetes, plugins y estado local
 │   ├── opencode.md                  # configuración V2 y convivencia
 │   ├── applications.md              # Zed, Obsidian y apps opcionales
 │   ├── post-install.md              # post-instalación y módulos opcionales
@@ -94,12 +96,15 @@ dotfiles/
 | `git` | Complementos de Git y `.gitignore_global` | Portable | git |
 | `git-delta` | delta como pager de Git | Opcional | git-delta |
 | `opencode` | Configuración global V2, DCP y reglas | Omarchy/Arch | opencode |
+| `hypr` | Solo `bindings.lua`: overrides personales de teclas | Omarchy 4.5 | Hyprland |
 
 No hay paquetes Stow de **Ghostty**, **Starship** ni del escritorio:
 
 - **Ghostty** y su tema son de Omarchy. Ver [docs/ghostty.md](docs/ghostty.md).
 - **Starship** ya lo instala, configura e inicializa Omarchy.
-- El **escritorio** (Hyprland, Omarchy shell) nunca se stowea.
+- El **escritorio** (Hyprland, Omarchy shell, `hyprland.lua`, `input.lua`,
+  `looknfeel.lua`, `monitors.lua`) nunca se stowea. `hypr` solo aporta el
+  archivo de overrides que Omarchy carga después de sus defaults.
 
 ## Bootstrap
 
@@ -238,31 +243,32 @@ Detalle: [docs/ghostty.md](docs/ghostty.md).
 
 ## Stow: uso manual
 
-Primero simulá y después aplicá (la fase actual del repo **no** debe desplegar):
+Primero simulá y después aplicá. En este equipo los paquetes ya están
+desplegados; la simulación debe salir limpia:
 
 ```bash
 cd ~/dotfiles
-stow -n -v bash bash-arch git opencode   # simulación
-stow -v    bash bash-arch git opencode   # aplicar, solo cuando corresponda
-command -v delta && stow -v git-delta    # opcional
+stow -n -v -t "$HOME" bash bash-arch git opencode hypr   # simulación
+stow -v    -t "$HOME" bash bash-arch git opencode hypr   # aplicar si hace falta
+command -v delta && stow -v -t "$HOME" git-delta         # opcional
 ```
 
 Rehacer enlaces después de agregar o renombrar archivos dentro de un paquete:
 
 ```bash
-stow -R -v bash
+stow -R -v -t "$HOME" hypr
 ```
 
 Retirar un paquete (borra solo los enlaces, nunca los archivos del repo):
 
 ```bash
-stow -D -v git-delta
+stow -D -v -t "$HOME" git-delta
 ```
 
 Verificar:
 
 ```bash
-ls -l ~/.bashrc ~/.bash_profile ~/.gitconfig
+ls -l ~/.bashrc ~/.bash_profile ~/.gitconfig ~/.config/hypr/bindings.lua
 ./scripts/verify.sh           # despliegue real
 ./scripts/verify.sh --repo    # solo el repositorio
 ```
@@ -326,8 +332,29 @@ Detalle: [docs/applications.md](docs/applications.md).
 ## Escritorio (Omarchy / Hyprland)
 
 Omarchy administra el escritorio. **No lo instales ni lo stowees desde acá.**
-El repositorio no toca Hyprland, el shell de Omarchy, los temas ni los
-terminales. Ver [docs/omarchy.md](docs/omarchy.md).
+El repositorio no toca el shell de Omarchy, los temas ni los terminales. Ver
+[docs/omarchy.md](docs/omarchy.md).
+
+### Keybindings personales
+
+El único archivo de Hyprland que administra este repo es
+`hypr/.config/hypr/bindings.lua`, cargado por Omarchy después de sus defaults:
+
+| Atajo | Acción |
+|---|---|
+| `Super + F` | Full width: maximiza en el workspace y conserva barra/escritorio |
+| `Super + Alt + F` | Fullscreen real de Hyprland |
+
+Se implementan con `o.rebind` (no `hl.bind`) para reemplazar el binding base y
+evitar duplicados. Después de editar:
+
+```bash
+stow -R -v -t "$HOME" hypr
+hyprctl reload
+hyprctl configerrors
+```
+
+El resto de la configuración de Hyprland sigue en Omarchy.
 
 ## Actualizaciones
 
@@ -366,40 +393,50 @@ git config --file ~/.gitconfig.local user.email "tu@correo"
 
 ## Respaldos y vuelta atrás
 
-Cada despliegue con conflictos crea:
+Cada despliegue con conflictos crea un directorio con el archivo original y un
+`manifest.txt`. Los backups actuales son:
 
 ```
-~/.dotfiles-backup/<timestamp>/
-├── manifest.txt          # origen -> respaldo
-├── .bashrc
-├── .bash_profile
-├── .gitconfig
-└── .config/opencode/...
+~/.dotfiles-backup/
+├── 20261114-074343-bash/    # ~/.bashrc, ~/.bash_profile, original-files/
+├── 20261114-074832-global/  # solo manifiesto; no hubo conflictos
+├── 20261115-080708/         # bindings.lua original (paquete hypr)
+└── LATEST -> backup más reciente
 ```
 
-`~/.dotfiles-backup/LATEST` apunta al respaldo más reciente.
+`LATEST` apunta al backup más reciente, pero no contiene todos los originales.
+Para una vuelta atrás completa hay que recorrer todos los backups.
 
 Volver atrás:
 
 ```bash
 cd ~/dotfiles
-stow -D -v bash bash-arch git opencode
-command -v delta && stow -D -v git-delta
+stow -D -v -t "$HOME" bash bash-arch git opencode hypr
+command -v delta && stow -D -v -t "$HOME" git-delta
 
-backup="$(readlink -f ~/.dotfiles-backup/LATEST)"
-cat "$backup/manifest.txt"
-while IFS= read -r line; do
-    orig="${line%% -> *}"
-    dest="${line#* -> }"
-    mkdir -p -- "$(dirname -- "$orig")"
-    cp -a -- "$dest" "$orig"
-done < "$backup/manifest.txt"
+for backup in "$HOME"/.dotfiles-backup/*/; do
+    backup="${backup%/}"
+    [ -L "$backup" ] && continue
+    [ -f "$backup/manifest.txt" ] || continue
+    while IFS= read -r line; do
+        [[ "$line" == *" -> "* ]] || continue
+        orig="${line%% -> *}"
+        dest="${line#* -> }"
+        case "$dest" in "$backup"/*) ;; *) continue ;; esac
+        case "$orig" in "$HOME"/*) ;; *) continue ;; esac
+        [[ -e "$dest" || -L "$dest" ]] || continue
+        [[ -e "$orig" || -L "$orig" ]] && continue
+        mkdir -p -- "$(dirname -- "$orig")"
+        cp -a -- "$dest" "$orig"
+    done <"$backup/manifest.txt"
+done
 ```
 
-El manifiesto tiene el formato `origen -> respaldo`. El procedimiento solo
-restaura lo que el script respaldó, no borra archivos ajenos al manifiesto y no
-usa `stow --adopt`. Los respaldos viven fuera del repositorio y están cubiertos
-por `.gitignore`.
+El filtro `case "$dest" in "$backup"/*)` es importante: ignora encabezados y
+líneas informativas como `enlace: ...` que no son pares de restauración. El
+procedimiento no borra archivos ajenos al manifiesto y no usa
+`stow --adopt`. Los respaldos viven fuera del repositorio y están cubiertos por
+`.gitignore`. Guía completa: [docs/stow.md](docs/stow.md).
 
 ## Seguridad
 
@@ -412,6 +449,12 @@ por `.gitignore`.
   Stow temporal para las pruebas y AUR para NetBird, ambos explícitos).
 - No se agrega al usuario al grupo `docker` (equivale a root).
 - No se aplica endurecimiento del sistema ni se modifican PAM, sysctl o repositorios.
+- **Historial:** se detectaron credenciales SSH en commits antiguos. La limpieza
+  local está preparada y **pendiente de autorización**; no se debe publicar ni
+  anunciar el repo como limpio hasta reescribir el historial y rotar esas claves.
+  Los detalles operativos no se versionan para no ampliar la exposición.
+
+Inventario de paquetes, plugins y estado local: [docs/inventory.md](docs/inventory.md).
 
 ## Problemas frecuentes
 
@@ -440,14 +483,17 @@ for f in bootstrap.sh scripts/*.sh bash/.bashrc bash/.bash_profile \
 ./scripts/test.sh          # sintaxis, JSONC, manifiestos, Stow, idempotencia, Ghostty
 ./scripts/verify.sh --repo # integridad del repo, sin desplegar
 ./scripts/verify.sh        # solo después de desplegar
+hyprctl reload && hyprctl configerrors
 ./scripts/diagnose-system.sh
 ```
 
 `verify.sh` comprueba que Ghostty siga usando el tema dinámico de Omarchy y que
 el repo no contenga colores ni un `theme =`. `test.sh` descarga GNU Stow a un
 directorio temporal si no está instalado, para poder ejecutar
-`stow --simulate` sin modificar el sistema. `diagnose-system.sh` distingue GPU
-detectada, driver instalado y driver activo.
+`stow --simulate` sin modificar el sistema. `verify.sh` consulta
+`opencode plugin list`; si no querés tocar la caché de OpenCode, omitilo y usá
+`test.sh` más las comprobaciones manuales de [docs/inventory.md](docs/inventory.md).
+`diagnose-system.sh` distingue GPU detectada, driver instalado y driver activo.
 
 `--dry-run` no instala nada y no escribe enlaces. Ver [AUDIT.md](AUDIT.md) para
 el estado de las comprobaciones realizadas.

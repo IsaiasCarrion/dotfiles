@@ -9,6 +9,8 @@
 #   * Omarchy-managed files (~/.config/ghostty/config, ~/.config/starship.toml,
 #     ~/.config/git/config, ~/.bashrc from the skel, ...) are never stowed.
 #   * Ghostty is not part of the deployment: Omarchy owns its config and theme.
+#   * `hypr` only supplies the personal bindings.lua override, not Omarchy's
+#     Hyprland base files.
 
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
@@ -21,8 +23,9 @@ Options:
   --yes, -y   Do not ask before moving conflicting files to the backup folder.
   -h, --help  Show this help.
 
-Packages deployed: bash, bash-arch, git, opencode and, when `delta` exists,
-git-delta. Ghostty, Starship and the Omarchy desktop are not managed here.
+Packages deployed: bash, bash-arch, git, opencode, hypr and, when `delta`
+exists, git-delta. Ghostty, Starship, the Hyprland base and the Omarchy
+desktop are not managed here; `hypr` only adds personal keybinding overrides.
 EOF
 }
 
@@ -45,7 +48,7 @@ main() {
         fi
     fi
 
-    local -a packages=(bash bash-arch git opencode)
+    local -a packages=(bash bash-arch git opencode hypr)
     local pkg
 
     for pkg in "${packages[@]}"; do

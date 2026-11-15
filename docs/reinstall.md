@@ -13,6 +13,9 @@ Guardá fuera del equipo o en una partición aparte:
 - `~/.config/opencode/service.json` (secreto local, nunca versionado).
 - Vaults de Obsidian y cualquier archivo de `~/.dotfiles-backup/` que quieras
   conservar.
+- Si el repositorio remoto todavía tiene el historial pendiente de limpieza, no
+  lo publiques ni lo clones como si estuviera limpio. Ver la sección de
+  seguridad de `AUDIT.md`.
 
 No es necesario respaldar Hyprland, el shell de Omarchy, los temas ni la
 configuración de Ghostty/Starship: Omarchy los regenera.
@@ -113,7 +116,22 @@ El tema queda intacto. Si querés aplicar tamaño de fuente, scrollback y atajos
 
 Ver [ghostty.md](ghostty.md).
 
-## 7. Módulos opcionales
+## 7. Keybindings de Hyprland
+
+`bootstrap.sh` despliega `hypr/.config/hypr/bindings.lua`. Omarchy lo carga
+después de sus defaults. Comprobá:
+
+```bash
+stow -n -v -t "$HOME" hypr
+hyprctl reload
+hyprctl configerrors
+hyprctl binds -j | jq '.[] | select((.key|ascii_downcase)=="f") | {modmask,key,description}'
+```
+
+Esperado: `Super+F` = `Full width`; `Super+Alt+F` = `Full screen`. El archivo
+solo usa `o.rebind`, no `hl.bind`, para no duplicar los defaults.
+
+## 8. Módulos opcionales
 
 ```bash
 ./scripts/install-packages.sh --with-optional   # Podman, Go, Rust, OBS
@@ -124,7 +142,7 @@ Ver [ghostty.md](ghostty.md).
 
 Ninguno se ejecuta solo. Revisá cada `--dry-run` antes de aplicar.
 
-## 8. Verificación final
+## 9. Verificación final
 
 ```bash
 ./scripts/test.sh        # pruebas en HOMEs temporales, no toca el real
@@ -132,10 +150,14 @@ Ninguno se ejecuta solo. Revisá cada `--dry-run` antes de aplicar.
 ./scripts/diagnose-system.sh
 
 ghostty +validate-config
+hyprctl configerrors
 starship --version
 opencode --version
 omarchy version
 ```
+
+Inventario de paquetes, plugins y datos que no se versionan:
+[inventory.md](inventory.md).
 
 ## Checklist final
 
@@ -146,6 +168,7 @@ omarchy version
 - [ ] Bash es la shell de login.
 - [ ] `./scripts/test.sh` y `./scripts/verify.sh` pasan.
 - [ ] Ghostty conserva el tema de Omarchy.
+- [ ] `Super+F` es full width y `Super+Alt+F` es fullscreen.
 - [ ] Configuración local y claves restauradas.
 - [ ] Vaults de Obsidian intactos.
 - [ ] Módulos opcionales instalados solo si hacen falta.

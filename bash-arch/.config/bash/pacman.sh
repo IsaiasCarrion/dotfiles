@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# ~/.config/bash/pacman.sh — paquete "bash-arch" (CachyOS/Arch).
+# ~/.config/bash/pacman.sh — paquete "bash-arch" (Arch/Omarchy).
 # Lo carga ~/.bashrc si el archivo existe. No se ejecuta por sí solo.
 
 command -v pacman >/dev/null 2>&1 || return 0

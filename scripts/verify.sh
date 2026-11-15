@@ -42,11 +42,11 @@ skip() {
 }
 
 repo_packages() {
-    printf '%s\n' bash bash-arch git git-delta opencode
+    printf '%s\n' bash bash-arch git git-delta opencode hypr
 }
 
 deployed_packages() {
-    local -a packages=(bash bash-arch git opencode)
+    local -a packages=(bash bash-arch git opencode hypr)
     if have delta; then
         packages+=(git-delta)
     fi
@@ -516,6 +516,7 @@ check_links() {
     check_link "$HOME/.config/opencode/AGENTS.md" "$REPO_ROOT/opencode/.config/opencode/AGENTS.md"
     check_link "$HOME/.config/opencode/dcp.jsonc" "$REPO_ROOT/opencode/.config/opencode/dcp.jsonc"
     check_link "$HOME/.config/opencode/opencode.omniroute.example.jsonc" "$REPO_ROOT/opencode/.config/opencode/opencode.omniroute.example.jsonc"
+    check_link "$HOME/.config/hypr/bindings.lua" "$REPO_ROOT/hypr/.config/hypr/bindings.lua"
 
     if have delta; then
         check_link "$HOME/.config/git/delta.gitconfig" "$REPO_ROOT/git-delta/.config/git/delta.gitconfig"

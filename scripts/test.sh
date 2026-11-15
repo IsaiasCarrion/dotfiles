@@ -7,7 +7,8 @@
 #
 # Checks: Bash syntax, ShellCheck (if present), JSONC, package manifests,
 # Stow structure and simulation, real/backup/dry-run deployment in temp HOMEs,
-# idempotence, and the Ghostty personal-preferences script.
+# idempotence, Hyprland keybinding overrides, and the Ghostty
+# personal-preferences script.
 
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
@@ -230,6 +231,23 @@ fi
 
 assert_no_path "$REPO_ROOT/ghostty" "no ghostty Stow package."
 assert_file "$REPO_ROOT/assets/ghostty/personal.conf" "personal Ghostty fragment exists."
+assert_file "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "personal Hyprland bindings file exists."
+
+if grep -qE '^o\.rebind\("SUPER \+ F".*mode = "maximized"' \
+        "$REPO_ROOT/hypr/.config/hypr/bindings.lua" &&
+    grep -qE '^o\.rebind\("SUPER \+ ALT \+ F".*mode = "fullscreen"' \
+        "$REPO_ROOT/hypr/.config/hypr/bindings.lua"; then
+    ok "Super+F is full width and Super+Alt+F is fullscreen."
+else
+    bad "Hyprland keybinding override is incomplete or reversed."
+fi
+
+if grep -qE '^[[:space:]]*hl\.bind\("SUPER( \+ ALT)? \+ F"' \
+        "$REPO_ROOT/hypr/.config/hypr/bindings.lua"; then
+    bad "Hyprland override uses hl.bind and may duplicate a default binding."
+else
+    ok "Hyprland override uses rebind, not raw bind."
+fi
 
 if grep -Eq '^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme)[[:space:]]*=' \
     "$REPO_ROOT/assets/ghostty/personal.conf"; then
@@ -261,7 +279,7 @@ section "Stow simulation"
 if ensure_stow; then
     sim_home="$TMPROOT/sim-home"
     mkdir -p "$sim_home"
-    if sim_out="$(cd -- "$REPO_ROOT" && stow -n -v -t "$sim_home" bash bash-arch git git-delta opencode 2>&1)"; then
+    if sim_out="$(cd -- "$REPO_ROOT" && stow -n -v -t "$sim_home" bash bash-arch git git-delta opencode hypr 2>&1)"; then
         if grep -q '^LINK:' <<<"$sim_out" && ! grep -Eq 'existing target|cannot stow|conflict' <<<"$sim_out"; then
             ok "stow --simulate links the packages in an empty HOME."
         else
@@ -292,6 +310,8 @@ if have stow; then
     assert_link_to "$dep_home/.gitconfig" "$REPO_ROOT/git/.gitconfig" "temporary ~/.gitconfig links to the repo."
     assert_link_to "$dep_home/.config/opencode/opencode.jsonc" \
         "$REPO_ROOT/opencode/.config/opencode/opencode.jsonc" "temporary OpenCode config is linked."
+    assert_link_to "$dep_home/.config/hypr/bindings.lua" \
+        "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "temporary Hyprland bindings are linked."
     assert_no_path "$dep_home/.config/ghostty/config" "Ghostty config is not deployed."
     assert_no_path "$dep_home/.config/starship.toml" "Starship config is not deployed."
 

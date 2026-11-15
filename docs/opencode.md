@@ -88,8 +88,10 @@ a `omniroute/auto` después de completar la sección de OmniRoute.
   muerta). Su ruleset **Lite** está en `AGENTS.md`, que V2 carga globalmente.
 - No hay plugins duplicados. Si agregás uno, revisá que no repita funciones de DCP.
 
-`opencode plugin list` puede mostrar “No plugins found” antes del primer arranque del servicio.
-El plugin se descarga cuando OpenCode inicia con la configuración desplegada.
+Estado actual: DCP 3.2.0 está declarado una sola vez y cacheado en
+`~/.cache/opencode/npm/@tarquinen/opencode-dcp@3.2.0`. `opencode plugin list`
+lo muestra cuando la configuración desplegada ya fue leída. La caché no se
+versiona. Inventario completo: [inventory.md](inventory.md).
 
 ### DCP
 
