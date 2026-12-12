@@ -42,11 +42,11 @@ skip() {
 }
 
 repo_packages() {
-    printf '%s\n' bash bash-arch git git-delta opencode hypr
+    printf '%s\n' bash bash-arch git git-delta opencode hypr zsh
 }
 
 deployed_packages() {
-    local -a packages=(bash bash-arch git opencode hypr)
+    local -a packages=(bash bash-arch git opencode hypr zsh)
     if have delta; then
         packages+=(git-delta)
     fi
@@ -148,6 +148,18 @@ check_syntax() {
             fail "Bash syntax error: ${file#"$REPO_ROOT"/}"
         fi
     done
+
+    if have zsh; then
+        while IFS= read -r -d '' file; do
+            if zsh -n "$file"; then
+                info "syntax OK: ${file#"$REPO_ROOT"/}"
+            else
+                fail "Zsh syntax error: ${file#"$REPO_ROOT"/}"
+            fi
+        done < <(find "$REPO_ROOT/zsh" -type f -print0)
+    else
+        skip "zsh is not installed; cannot validate the zsh package syntax."
+    fi
 }
 
 check_stow_structure() {
@@ -317,6 +329,45 @@ check_shell_config() {
     fi
 }
 
+check_zsh_config() {
+    local hits
+
+    if [[ ! -d "$REPO_ROOT/zsh" ]]; then
+        fail "Missing zsh Stow package."
+        return
+    fi
+
+    hits="$(grep -RInE 'omarchy|OMARCHY_PATH' "$REPO_ROOT/zsh" 2>/dev/null || true)"
+    if [[ -n "$hits" ]]; then
+        fail "zsh package references Omarchy; it must stay independent."
+        printf '%s\n' "$hits" >&2
+    else
+        info "zsh package does not depend on Omarchy."
+    fi
+
+    hits="$(grep -RInE '/home/[^/]+|/Users/[^/]+' "$REPO_ROOT/zsh" 2>/dev/null || true)"
+    if [[ -n "$hits" ]]; then
+        fail "zsh package contains a hardcoded home directory."
+        printf '%s\n' "$hits" >&2
+    else
+        info "zsh package has no hardcoded home directory."
+    fi
+
+    if grep -qE '^[[:space:]]*[^#[:space:]].*compinit' "$REPO_ROOT/zsh/.zshenv"; then
+        fail "compinit must not run from .zshenv."
+    else
+        info ".zshenv keeps compinit out of non-interactive shells."
+    fi
+
+    for module in options history completion keybindings prompt; do
+        if [[ -r "$REPO_ROOT/zsh/.config/zsh/config/$module.zsh" ]]; then
+            info "zsh module present: config/$module.zsh"
+        else
+            fail "Missing zsh module: config/$module.zsh"
+        fi
+    done
+}
+
 check_mise_tools() {
     if ! is_omarchy; then
         skip "not an Omarchy system; mise-provided tools not checked."
@@ -424,11 +475,17 @@ check_system() {
 
     user="$(id -un)"
     login_shell="$(getent passwd "$user" | cut -d: -f7)"
-    if [[ "$(basename -- "$login_shell")" == "bash" ]]; then
-        info "login shell of $user is Bash ($login_shell)."
-    else
-        fail "login shell of $user is $login_shell; Omarchy expects Bash."
-    fi
+    case "$(basename -- "$login_shell")" in
+        bash)
+            info "login shell of $user is Bash ($login_shell)."
+            ;;
+        zsh)
+            info "login shell of $user is Zsh ($login_shell)."
+            ;;
+        *)
+            fail "login shell of $user is $login_shell; expected bash or zsh."
+            ;;
+    esac
 
     if have gh; then
         if gh auth status >/dev/null 2>&1; then
@@ -461,6 +518,30 @@ check_secrets() {
             printf '%s\n' "$hits" >&2
         else
             info "No obvious secrets in versioned files."
+        fi
+
+        # AWS access key IDs are not covered by the patterns above. List only
+        # file names, never the matching values.
+        local aws_files aws_history
+        aws_files="$(git -C "$REPO_ROOT" grep -lEI 'AKIA[0-9A-Z]{16}' -- . 2>/dev/null || true)"
+        if [[ -n "$aws_files" ]]; then
+            fail "Possible AWS access key in the working tree (values not printed):"
+            printf '%s\n' "$aws_files" >&2
+        fi
+
+        # The same pattern in history: report commits and paths only, never the
+        # matching bytes. `git grep` without -I also covers binary cache blobs.
+        # Rewriting history is a separate, explicit maintenance operation.
+        aws_history="$(
+            git -C "$REPO_ROOT" rev-list --all 2>/dev/null | while IFS= read -r commit; do
+                git -C "$REPO_ROOT" grep -l -E 'AKIA[0-9A-Z]{16}' "$commit" 2>/dev/null || true
+            done | sort -u | head -n 20
+        )"
+        if [[ -n "$aws_history" ]]; then
+            warn "Historical blobs match the AWS access-key pattern; review before publishing (values not printed):"
+            printf '%s\n' "$aws_history" | sed 's/^/    /' >&2
+        else
+            info "No AWS access-key pattern found in Git history."
         fi
     fi
 }
@@ -518,6 +599,18 @@ check_links() {
     check_link "$HOME/.config/opencode/opencode.omniroute.example.jsonc" "$REPO_ROOT/opencode/.config/opencode/opencode.omniroute.example.jsonc"
     check_link "$HOME/.config/hypr/bindings.lua" "$REPO_ROOT/hypr/.config/hypr/bindings.lua"
 
+    if [[ -L "$HOME/.zshrc" ]]; then
+        check_link "$HOME/.zshenv" "$REPO_ROOT/zsh/.zshenv"
+        check_link "$HOME/.zprofile" "$REPO_ROOT/zsh/.zprofile"
+        check_link "$HOME/.zshrc" "$REPO_ROOT/zsh/.zshrc"
+        local module
+        for module in options history completion keybindings prompt; do
+            check_link "$HOME/.config/zsh/config/$module.zsh" "$REPO_ROOT/zsh/.config/zsh/config/$module.zsh"
+        done
+    else
+        info "zsh package is not deployed; skipping its link checks."
+    fi
+
     if have delta; then
         check_link "$HOME/.config/git/delta.gitconfig" "$REPO_ROOT/git-delta/.config/git/delta.gitconfig"
     fi
@@ -530,6 +623,7 @@ main() {
     check_stow_structure
     check_stow_simulation
     check_shell_config
+    check_zsh_config
     check_git
     check_secrets
     check_opencode

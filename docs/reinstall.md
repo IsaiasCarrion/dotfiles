@@ -72,7 +72,9 @@ Opciones útiles:
 ./bootstrap.sh --no-verify        # sin verificación final
 ```
 
-No hay paso de `chsh`: Omarchy ya usa Bash.
+El bootstrap también enlaza el paquete `zsh` (`.zshenv`, `.zprofile`, `.zshrc`
+y `~/.config/zsh/`), pero **no** cambia la shell de login ni la terminal. Para
+probar Zsh: `exec zsh`. El paso a `chsh` es manual y posterior.
 
 ## 4. Autenticación de GitHub
 
@@ -80,7 +82,7 @@ No hay paso de `chsh`: Omarchy ya usa Bash.
 gh auth login
 ```
 
-Omarchy provee `gh` a través de mise. El helper de `git/.gitconfig` usa
+El helper de `git/.gitconfig` usa
 `gh auth git-credential`; si preferís el helper de Omarchy, quitá ese bloque.
 
 ## 5. Restaurar configuración local
@@ -90,6 +92,7 @@ Estos archivos no están en el repositorio:
 ```bash
 cp /ruta/backup/gitconfig.local   ~/.gitconfig.local
 cp /ruta/backup/bashrc.local      ~/.bashrc.local
+cp /ruta/backup/local.zsh         ~/.config/zsh/local.zsh
 cp -a /ruta/backup/ssh            ~/.ssh
 chmod 700 ~/.ssh
 chmod 600 ~/.ssh/config ~/.ssh/id_* 2>/dev/null || true

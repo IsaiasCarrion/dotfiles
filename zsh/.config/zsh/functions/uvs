@@ -1,0 +1,11 @@
+emulate -L zsh
+local req=${1:-requirements.txt}
+if [[ ! -f $req ]]; then
+  print -u2 "No se encontró: $req"
+  return 1
+fi
+if [[ -z ${VIRTUAL_ENV:-} ]]; then
+  print -u2 'Activá un entorno virtual primero con v.'
+  return 1
+fi
+uv pip sync "$req"

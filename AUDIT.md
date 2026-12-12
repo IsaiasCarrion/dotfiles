@@ -1,3 +1,5 @@
+> **Snapshot histórico:** este documento refleja el estado anterior a la incorporación del paquete Zsh. Las versiones, conteos y hallazgos pueden haber cambiado. Para el estado actual usá `README.md`, `docs/inventory.md` y `./scripts/verify.sh --repo`.
+
 # Auditoría y estado final — Omarchy 4.5
 
 Fecha: 2026-11-15. Alcance: `~/dotfiles`, su despliegue GNU Stow y la

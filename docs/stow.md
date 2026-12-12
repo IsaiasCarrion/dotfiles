@@ -5,7 +5,7 @@ Cada carpeta de primer nivel es un paquete Stow que reproduce su ruta bajo
 individuales** y no directorios completos (si enlazara `~/.config/git` entero,
 todo lo que escriba Git terminaría dentro del repo).
 
-## Estado actual (Omarchy 4.5)
+## Estado actual (Omarchy 4.6.1)
 
 GNU Stow 2.4.1 está instalado. Los paquetes desplegados son:
 
@@ -16,6 +16,7 @@ GNU Stow 2.4.1 está instalado. Los paquetes desplegados son:
 | `git` | `~/.gitconfig`, `~/.gitignore_global` | desplegado |
 | `opencode` | `~/.config/opencode/opencode.jsonc`, `AGENTS.md`, `dcp.jsonc`, plantilla | desplegado |
 | `hypr` | `~/.config/hypr/bindings.lua` | desplegado |
+| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | desplegado si se autorizó; nunca cambia la shell de login |
 | `git-delta` | `~/.config/git/delta.gitconfig` | no desplegado: falta el binario `delta` |
 
 `hypr` solo aporta el archivo de overrides personales. No contiene
@@ -28,7 +29,7 @@ Omarchy. Ghostty, Starship y el escritorio siguen siendo de Omarchy.
 cd ~/dotfiles
 
 # Simulación sin escribir nada
-stow -n -v -t "$HOME" bash bash-arch git opencode hypr
+stow -n -v -t "$HOME" bash bash-arch git opencode hypr zsh
 
 # Incluir delta solo si está instalado
 command -v delta && stow -n -v -t "$HOME" git-delta
@@ -50,7 +51,7 @@ o manualmente, después de resolver conflictos:
 
 ```bash
 cd ~/dotfiles
-stow -v -t "$HOME" bash bash-arch git opencode hypr
+stow -v -t "$HOME" bash bash-arch git opencode hypr zsh
 command -v delta && stow -v -t "$HOME" git-delta
 ```
 
@@ -67,6 +68,7 @@ Reglas:
 
 ```bash
 stow -R -v -t "$HOME" hypr
+stow -R -v -t "$HOME" zsh
 ```
 
 `-R` vuelve a enlazar ese paquete. No usar `-R` sobre un paquete que tenga
@@ -76,6 +78,7 @@ archivos locales sin respaldar.
 
 ```bash
 stow -D -v -t "$HOME" hypr
+stow -D -v -t "$HOME" zsh   # solo si no vas a usar Zsh
 ```
 
 Borra solo los enlaces; los archivos del repo quedan intactos. No ejecutar `-D`

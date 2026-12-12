@@ -141,6 +141,19 @@ done < <(
         "$REPO_ROOT/bash-arch/.config/bash/pacman.sh"
 )
 
+section "Zsh syntax"
+if have zsh; then
+    while IFS= read -r -d '' file; do
+        if zsh -n "$file"; then
+            ok "syntax: ${file#"$REPO_ROOT"/}"
+        else
+            bad "syntax: ${file#"$REPO_ROOT"/}"
+        fi
+    done < <(find "$REPO_ROOT/zsh" -type f -print0)
+else
+    skipped "zsh is not installed; zsh package syntax not validated."
+fi
+
 section "ShellCheck"
 if have shellcheck; then
     if shellcheck -x "$REPO_ROOT/bootstrap.sh" "$REPO_ROOT"/scripts/*.sh; then
@@ -196,8 +209,10 @@ if is_omarchy && [[ -r "$OMARCHY_MISE_CONFIG" ]]; then
     for tool in gh opencode uv; do
         if omarchy_mise_tool "$tool"; then
             ok "Omarchy declares '$tool' through mise."
+        elif have "$tool"; then
+            ok "Omarchy no longer declares '$tool' through mise; available at $(command -v "$tool")."
         else
-            bad "expected Omarchy to declare '$tool' through mise."
+            bad "'$tool' is neither declared by Omarchy's mise config nor on PATH."
         fi
     done
     if plan="$("$REPO_ROOT/scripts/install-packages.sh" --dry-run 2>&1)"; then
@@ -279,7 +294,7 @@ section "Stow simulation"
 if ensure_stow; then
     sim_home="$TMPROOT/sim-home"
     mkdir -p "$sim_home"
-    if sim_out="$(cd -- "$REPO_ROOT" && stow -n -v -t "$sim_home" bash bash-arch git git-delta opencode hypr 2>&1)"; then
+    if sim_out="$(cd -- "$REPO_ROOT" && stow -n -v -t "$sim_home" bash bash-arch git git-delta opencode hypr zsh 2>&1)"; then
         if grep -q '^LINK:' <<<"$sim_out" && ! grep -Eq 'existing target|cannot stow|conflict' <<<"$sim_out"; then
             ok "stow --simulate links the packages in an empty HOME."
         else
@@ -312,6 +327,8 @@ if have stow; then
         "$REPO_ROOT/opencode/.config/opencode/opencode.jsonc" "temporary OpenCode config is linked."
     assert_link_to "$dep_home/.config/hypr/bindings.lua" \
         "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "temporary Hyprland bindings are linked."
+    assert_link_to "$dep_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" "temporary ~/.zshrc links to the repo."
+    assert_link_to "$dep_home/.zshenv" "$REPO_ROOT/zsh/.zshenv" "temporary ~/.zshenv links to the repo."
     assert_no_path "$dep_home/.config/ghostty/config" "Ghostty config is not deployed."
     assert_no_path "$dep_home/.config/starship.toml" "Starship config is not deployed."
 
@@ -325,6 +342,97 @@ if have stow; then
     fi
 else
     skipped "deployment test not executed."
+fi
+
+section "Zsh runtime in a temporary HOME"
+if have zsh && have stow; then
+    zsh_home="$TMPROOT/zsh-runtime-home"
+    mkdir -p "$zsh_home"
+    zsh_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+    if (cd -- "$REPO_ROOT" && HOME="$zsh_home" stow -v -t "$zsh_home" zsh) \
+        >"$TMPROOT/zsh-stow.log" 2>&1; then
+        ok "zsh package deploys in a temporary HOME."
+    else
+        bad "zsh package failed to deploy in a temporary HOME."
+        sed 's/^/    /' "$TMPROOT/zsh-stow.log" >&2
+    fi
+
+    assert_link_to "$zsh_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" "zsh deployment linked ~/.zshrc."
+    assert_link_to "$zsh_home/.zshenv" "$REPO_ROOT/zsh/.zshenv" "zsh deployment linked ~/.zshenv."
+
+    zsh_run() {
+        local mode="$1" code="$2" errfile="$3"
+        env -i HOME="$zsh_home" TERM=xterm PATH="$zsh_path" zsh "$mode" "$code" 2>"$errfile"
+    }
+
+    if zsh_run -c 'exit' "$TMPROOT/zsh-c.err" && [[ ! -s "$TMPROOT/zsh-c.err" ]]; then
+        ok "zsh -c starts cleanly (non-interactive)."
+    else
+        bad "zsh -c printed errors."
+        sed 's/^/    /' "$TMPROOT/zsh-c.err" >&2
+    fi
+
+    if zsh_out="$(zsh_run -ic \
+        'print "compinit=$ZSH_COMPINIT_LOADED"; print -l $path' "$TMPROOT/zsh-ic.err")" &&
+        [[ ! -s "$TMPROOT/zsh-ic.err" ]]; then
+        ok "zsh -ic starts cleanly (interactive)."
+    else
+        bad "zsh -ic printed errors."
+        sed 's/^/    /' "$TMPROOT/zsh-ic.err" >&2
+    fi
+
+    if grep -qx 'compinit=1' <<<"$zsh_out"; then
+        ok "compinit runs exactly once per interactive shell."
+    else
+        bad "compinit sentinel was not 1."
+    fi
+
+    if [[ -z "$(printf '%s\n' "$zsh_out" | grep -v '^compinit=' | sort | uniq -d)" ]]; then
+        ok "PATH has no duplicate entries in zsh."
+    else
+        bad "PATH has duplicate entries in zsh."
+    fi
+
+    if zsh_run -lic 'exit' "$TMPROOT/zsh-lic.err" && [[ ! -s "$TMPROOT/zsh-lic.err" ]]; then
+        ok "zsh -lic starts cleanly (login)."
+    else
+        bad "zsh -lic printed errors."
+        sed 's/^/    /' "$TMPROOT/zsh-lic.err" >&2
+    fi
+
+    if zsh_run -ic 'whence -w v mkvenv extract mkpaths gpush uvi uvu uvf uvs uvti uvr uvl uvux' \
+        "$TMPROOT/zsh-fn.err" | grep -q 'v: function'; then
+        ok "autoload exposes the ported functions."
+    else
+        bad "ported functions are not autoloaded."
+    fi
+
+    if zsh_run -ic 'alias gs g reload' "$TMPROOT/zsh-alias.err" | grep -q 'gs='; then
+        ok "aliases are loaded."
+    else
+        bad "aliases are not loaded."
+    fi
+
+    if env -i HOME="$zsh_home" TERM=xterm PATH="$zsh_path" ZSH_NO_INTEGRATIONS=1 \
+        zsh -ic 'exit' 2>"$TMPROOT/zsh-nointegr.err" && [[ ! -s "$TMPROOT/zsh-nointegr.err" ]]; then
+        ok "zsh starts cleanly with optional integrations disabled."
+    else
+        bad "zsh failed with optional integrations disabled."
+        sed 's/^/    /' "$TMPROOT/zsh-nointegr.err" >&2
+    fi
+
+    if (cd -- "$REPO_ROOT" && HOME="$zsh_home" stow -D -t "$zsh_home" zsh) \
+        >"$TMPROOT/zsh-unstow.log" 2>&1; then
+        ok "zsh package removes cleanly from the temporary HOME."
+    else
+        bad "zsh package failed to remove from the temporary HOME."
+    fi
+    assert_no_path "$zsh_home/.zshrc" "no residual ~/.zshrc link."
+    assert_no_path "$zsh_home/.zshenv" "no residual ~/.zshenv link."
+    assert_no_path "$zsh_home/.zprofile" "no residual ~/.zprofile link."
+else
+    skipped "zsh runtime tests not executed (zsh or stow missing)."
 fi
 
 section "Conflict backup in a temporary HOME"

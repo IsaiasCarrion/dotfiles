@@ -21,3 +21,9 @@ id_ed25519
 
 # Respaldos creados por scripts/deploy-dotfiles.sh (viven fuera del repo).
 .dotfiles-backup/
+
+# Caché de VS Code: contiene respuestas HTTP y tokens temporales. Nunca versionar.
+**/.config/Code/Cache*/
+
+# Configuración local de Zsh: se crea a mano, nunca se versiona.
+zsh/.config/zsh/local.zsh

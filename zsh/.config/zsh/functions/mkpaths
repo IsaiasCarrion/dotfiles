@@ -1,0 +1,18 @@
+emulate -L zsh
+if (( $# == 0 )); then
+  print -u2 'Uso: mkpaths dir/ ruta/archivo.ext ...'
+  return 1
+fi
+local item base
+for item in "$@"; do
+  base="${item##*/}"
+  if [[ "$item" == */ || "$base" != *.* ]]; then
+    mkdir -p -- "$item" || return
+  else
+    if [[ "$item" == */* ]]; then
+      mkdir -p -- "$(dirname -- "$item")" || return
+    fi
+    [[ -d "$item" ]] && { print -u2 "Es un directorio: $item"; return 1; }
+    [[ -e "$item" ]] || touch -- "$item" || return
+  fi
+done

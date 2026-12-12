@@ -1,13 +1,14 @@
-# dotfiles — Omarchy + Hyprland + Ghostty + Zed + OpenCode
+# dotfiles — Omarchy + Hyprland + Ghostty + Zed + OpenCode + Zsh
 
-Configuración personal para **Omarchy 4.5** (Arch Linux + Hyprland) administrada
-con [GNU Stow](https://www.gnu.org/software/stow/). Cada carpeta de primer nivel
-es un **paquete** que reproduce su ruta bajo `$HOME`; Stow crea los enlaces
-simbólicos. No hay framework ni instalador opaco: Bash, pacman y Stow.
+Configuración personal para **Omarchy 4.6.1** (Arch Linux + Hyprland)
+administrada con [GNU Stow](https://www.gnu.org/software/stow/). Cada carpeta de
+primer nivel es un **paquete** que reproduce su ruta bajo `$HOME`; Stow crea los
+enlaces simbólicos. No hay framework ni instalador opaco: Bash, Zsh, pacman y
+Stow.
 
-Omarchy ya administra el escritorio, Hyprland, el shell de Omarchy, los temas,
-Bash, Starship, Git base y la configuración base de Ghostty/OpenCode. Este
-repositorio **no duplica** esas capas: solo agrega preferencias personales y las
+Omarchy ya administra el escritorio, Hyprland, los temas, Bash, Starship, Git
+base y la configuración base de Ghostty/OpenCode. Este repositorio **no duplica**
+esas capas: solo agrega preferencias personales, un paquete Zsh autónomo y las
 herramientas que no vienen en la imagen.
 
 > **Regla de oro:** Stow se ejecuta desde la raíz del repositorio. `bootstrap.sh`
@@ -25,8 +26,8 @@ cd ~/dotfiles
 gh auth login              # única autenticación manual necesaria
 ```
 
-El bootstrap **no** cambia la shell: Omarchy ya usa Bash. Tampoco toca Ghostty,
-Starship ni el escritorio.
+El bootstrap **no** cambia la shell: Omarchy ya usa Bash. También despliega el
+paquete `zsh` sin activarlo. No toca Ghostty, Starship ni el escritorio.
 
 ### Requisitos
 
@@ -63,6 +64,10 @@ dotfiles/
 ├── bash/.bashrc                     # -> ~/.bashrc (carga el rc de Omarchy)
 ├── bash/.bash_profile               # -> ~/.bash_profile
 ├── bash-arch/.config/bash/pacman.sh # -> ~/.config/bash/pacman.sh
+├── zsh/.zshenv                      # -> ~/.zshenv (entorno no interactivo)
+├── zsh/.zprofile                    # -> ~/.zprofile (login)
+├── zsh/.zshrc                       # -> ~/.zshrc (interactivo, modular)
+├── zsh/.config/zsh/                 # -> ~/.config/zsh (módulos, aliases, funciones)
 ├── git/.gitconfig                   # -> ~/.gitconfig (complemento de Omarchy)
 ├── git/.gitignore_global            # -> ~/.gitignore_global
 ├── git-delta/.config/git/delta.gitconfig  # opcional, solo si delta existe
@@ -96,7 +101,8 @@ dotfiles/
 | `git` | Complementos de Git y `.gitignore_global` | Portable | git |
 | `git-delta` | delta como pager de Git | Opcional | git-delta |
 | `opencode` | Configuración global V2, DCP y reglas | Omarchy/Arch | opencode |
-| `hypr` | Solo `bindings.lua`: overrides personales de teclas | Omarchy 4.5 | Hyprland |
+| `hypr` | Solo `bindings.lua`: overrides personales de teclas | Omarchy 4.6 | Hyprland |
+| `zsh` | `.zshenv`, `.zprofile`, `.zshrc` y módulos en `~/.config/zsh` | Portable | zsh (opcional: starship, zoxide, fzf, mise, bat) |
 
 No hay paquetes Stow de **Ghostty**, **Starship** ni del escritorio:
 
@@ -186,7 +192,50 @@ No hay una segunda inicialización de Starship, zoxide ni fzf, y no se pisan
 solo carga `~/.bashrc` una vez.
 
 La shell de login la administra Omarchy (Bash). No hay `chsh` ni script de
-cambio de shell.
+cambio de shell. `bash` sigue siendo el respaldo funcional del repositorio.
+
+### Zsh modular (sin Omarchy)
+
+El paquete `zsh` es independiente: no sourcea ningún archivo de Omarchy y
+funciona en Arch limpio o derivados.
+
+- `.zshenv`: solo entorno (XDG, `PATH` idempotente con `typeset -U path`,
+  `EDITOR`, `PAGER`, locale). No ejecuta `compinit`, prompt ni plugins.
+- `.zprofile`: únicamente `umask 022`.
+- `.zshrc`: carga módulos de `~/.config/zsh/config`, aliases por tema,
+  funciones autoload, integraciones opcionales y `local.zsh`.
+- `~/.config/zsh/config/`: `options`, `history`, `completion`, `keybindings`,
+  `prompt`. `compinit` corre exactamente una vez por shell interactivo.
+- `~/.config/zsh/functions/`: `v`, `mkvenv`, `extract`, `mkpaths`, `gpush` y los
+  envoltorios `uv*`, portados a sintaxis Zsh nativa.
+- `~/.config/zsh/integrations/tools.zsh`: Starship, zoxide, fzf, mise y bat solo
+  si los binarios existen. `ZSH_NO_INTEGRATIONS=1` desactiva el archivo entero.
+- `~/.config/zsh/local.zsh`: overrides privados, fuera de Git.
+
+Instalación y prueba aislada, sin tocar el `$HOME` real:
+
+```bash
+cd ~/dotfiles
+tmp="$(mktemp -d)"
+HOME="$tmp" stow -v -t "$tmp" zsh
+HOME="$tmp" zsh -lic 'exit'
+HOME="$tmp" zsh -ic 'exit'
+HOME="$tmp" stow -D -v -t "$tmp" zsh
+find "$tmp" -type l -print      # no debe quedar ningún enlace del paquete
+rm -rf "$tmp"
+```
+
+Despliegue real (no cambia la shell de login):
+
+```bash
+cd ~/dotfiles
+stow -v -t "$HOME" zsh
+exec zsh                        # probar sin chsh
+```
+
+Para usarlo como shell de login, primero validá una semana con `exec zsh`; luego
+`chsh -s /usr/bin/zsh` (paso manual, nunca automatizado). Ghostty sigue lanzando
+Bash hasta que cambies su `command` a mano.
 
 ## Git + Omarchy
 
@@ -248,8 +297,8 @@ desplegados; la simulación debe salir limpia:
 
 ```bash
 cd ~/dotfiles
-stow -n -v -t "$HOME" bash bash-arch git opencode hypr   # simulación
-stow -v    -t "$HOME" bash bash-arch git opencode hypr   # aplicar si hace falta
+stow -n -v -t "$HOME" bash bash-arch git opencode hypr zsh   # simulación
+stow -v    -t "$HOME" bash bash-arch git opencode hypr zsh   # aplicar si hace falta
 command -v delta && stow -v -t "$HOME" git-delta         # opcional
 ```
 
@@ -381,6 +430,7 @@ omarchy update
 |---|---|
 | `~/.gitconfig.local` | Nombre, correo, clave de firma y ajustes del equipo |
 | `~/.bashrc.local` | Aliases con IPs, variables privadas, excepciones por máquina |
+| `~/.config/zsh/local.zsh` | Overrides privados de Zsh; ignorado por Git |
 | `~/.ssh/config` | Accesos SSH |
 | `~/.config/opencode/service.json` | Secreto generado por OpenCode; **nunca** se versiona |
 
@@ -479,8 +529,9 @@ Las pruebas no tocan el `$HOME` real: despliegan en directorios temporales.
 ```bash
 for f in bootstrap.sh scripts/*.sh bash/.bashrc bash/.bash_profile \
          bash-arch/.config/bash/pacman.sh; do bash -n "$f"; done
+find zsh -type f -print0 | xargs -0 -n1 zsh -n
 
-./scripts/test.sh          # sintaxis, JSONC, manifiestos, Stow, idempotencia, Ghostty
+./scripts/test.sh          # sintaxis, JSONC, manifiestos, Stow, Bash+Zsh, idempotencia
 ./scripts/verify.sh --repo # integridad del repo, sin desplegar
 ./scripts/verify.sh        # solo después de desplegar
 hyprctl reload && hyprctl configerrors

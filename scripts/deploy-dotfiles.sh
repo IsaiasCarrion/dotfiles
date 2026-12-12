@@ -23,9 +23,10 @@ Options:
   --yes, -y   Do not ask before moving conflicting files to the backup folder.
   -h, --help  Show this help.
 
-Packages deployed: bash, bash-arch, git, opencode, hypr and, when `delta`
+Packages deployed: bash, bash-arch, git, opencode, hypr, zsh and, when `delta`
 exists, git-delta. Ghostty, Starship, the Hyprland base and the Omarchy
 desktop are not managed here; `hypr` only adds personal keybinding overrides.
+The zsh package only adds configuration files; it never changes the login shell.
 EOF
 }
 
@@ -48,7 +49,7 @@ main() {
         fi
     fi
 
-    local -a packages=(bash bash-arch git opencode hypr)
+    local -a packages=(bash bash-arch git opencode hypr zsh)
     local pkg
 
     for pkg in "${packages[@]}"; do

@@ -1,6 +1,6 @@
 # Omarchy: qué administra el sistema y qué administra este repositorio
 
-Este repositorio está pensado para **Omarchy 4.5** (Arch Linux + Hyprland +
+Este repositorio está pensado para **Omarchy 4.6.1** (Arch Linux + Hyprland +
 Omarchy shell). Omarchy ya resuelve gran parte del escritorio y del entorno de
 Bash; el repositorio solo agrega preferencias personales y herramientas que no
 vienen en la imagen base.
@@ -9,7 +9,7 @@ vienen en la imagen base.
 
 ```bash
 cat /etc/os-release          # ID=omarchy
-omarchy version              # 4.5.0-3
+omarchy version              # 4.6.1-1
 echo "$XDG_CURRENT_DESKTOP"  # Hyprland
 ```
 

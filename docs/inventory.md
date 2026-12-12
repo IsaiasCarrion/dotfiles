@@ -1,4 +1,4 @@
-# Inventario reproducible — Omarchy 4.5
+# Inventario reproducible — Omarchy 4.6.1
 
 Este documento separa lo que administra Omarchy de lo que agrega este
 repositorio y de lo que es estado local. Los manifiestos de `packages/` son la
@@ -8,20 +8,21 @@ fuente para instalar; este inventario explica el porqué y qué no debe copiarse
 
 | Componente | Versión actual | Origen |
 |---|---:|---|
-| Omarchy | 4.5.0-3 | sistema |
-| Hyprland | 0.56.2-4 | Omarchy |
-| Ghostty | 1.4.0-1 | Omarchy |
+| Omarchy | 4.6.1-1 | sistema |
+| Hyprland | 0.57.2-12.1 | Omarchy |
+| Ghostty | 1.4.0-2 | Omarchy |
 | Bash | 5.3.20 | sistema |
+| Zsh | 5.9.2 | sistema |
 | GNU Stow | 2.4.1 | instalado por el usuario |
-| Git | 2.56.0 | Omarchy |
-| GitHub CLI | 2.104.0 | mise de Omarchy |
-| OpenCode | 2.3.0 | mise de Omarchy |
+| Git | 2.56.1 | Omarchy |
+| GitHub CLI | 2.106.0 | pacman |
+| OpenCode | 2.5.1 | pacman |
 | Node.js | 26.13.1 | mise de Omarchy |
-| uv | 0.13.8 | mise de Omarchy |
+| uv | 0.13.12 | pacman |
 | Starship | 1.27.0 | Omarchy |
 | zoxide | 0.10.0 | Omarchy |
 | Obsidian | 1.14.4-2 | Omarchy |
-| Docker | 29.9.2 | Omarchy |
+| Docker | 29.10.1 | Omarchy |
 
 Las versiones son una foto del equipo actual; `omarchy update` y `pacman -Syu`
 son la vía normal de actualización. No se fijan versiones de paquetes del
@@ -42,8 +43,8 @@ sistema en el repositorio salvo el plugin de OpenCode.
 - Docker, `yay`, `mise`, `fzf`, `zoxide`, `starship`, `bat`, `eza`, `fd`,
   `ripgrep`, `tmux`, `Obsidian`, `Ghostty` y las herramientas de terminal que
   ya trae la imagen.
-- `gh`, `opencode` y `uv` mediante mise
-  (`/etc/mise/conf.d/omarchy-tools.toml`).
+- `gh`, `opencode` y `uv`: en esta instalación vienen de pacman; versiones
+  anteriores de Omarchy los declaraban mediante mise.
 
 Los archivos de Omarchy no se enlazan con Stow. El repositorio solo aporta
 overrides en los puntos que Omarchy documenta para ello.
@@ -58,6 +59,7 @@ overrides en los puntos que Omarchy documenta para ello.
 | `opencode` | `~/.config/opencode/{opencode.jsonc,dcp.jsonc,AGENTS.md,opencode.omniroute.example.jsonc}` | desplegado |
 | `hypr` | `~/.config/hypr/bindings.lua` (solo overrides personales) | desplegado |
 | `git-delta` | `~/.config/git/delta.gitconfig` | opcional, no desplegado (falta `delta`) |
+| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | nuevo, independiente de Omarchy |
 
 `hypr` no contiene `hyprland.lua`, `input.lua`, `looknfeel.lua`, `monitors.lua`
 ni los defaults de Omarchy. Solo el archivo de overrides que Omarchy carga
