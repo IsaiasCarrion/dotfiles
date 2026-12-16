@@ -1,3 +1,1 @@
-# validated
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/research/validated/README.md

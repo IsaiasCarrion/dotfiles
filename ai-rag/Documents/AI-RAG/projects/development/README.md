@@ -1,3 +1,1 @@
-# development
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/projects/development/README.md

@@ -1,3 +1,1 @@
-# career
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/projects/career/README.md

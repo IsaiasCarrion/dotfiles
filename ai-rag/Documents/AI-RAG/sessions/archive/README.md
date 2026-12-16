@@ -1,3 +1,1 @@
-# archive
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/sessions/archive/README.md

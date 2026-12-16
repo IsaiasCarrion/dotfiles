@@ -1,3 +1,1 @@
-# references
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/knowledge/references/README.md

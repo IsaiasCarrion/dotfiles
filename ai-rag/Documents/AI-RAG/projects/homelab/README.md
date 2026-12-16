@@ -1,3 +1,1 @@
-# homelab
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/projects/homelab/README.md

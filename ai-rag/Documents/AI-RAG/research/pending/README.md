@@ -1,3 +1,1 @@
-# pending
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/research/pending/README.md

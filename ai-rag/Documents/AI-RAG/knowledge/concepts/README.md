@@ -1,3 +1,1 @@
-# concepts
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/knowledge/concepts/README.md

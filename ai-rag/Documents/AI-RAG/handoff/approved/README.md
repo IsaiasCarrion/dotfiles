@@ -1,3 +1,1 @@
-# approved
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/handoff/approved/README.md

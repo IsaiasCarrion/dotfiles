@@ -1,3 +1,1 @@
-# active
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/sessions/active/README.md

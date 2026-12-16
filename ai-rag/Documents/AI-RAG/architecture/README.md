@@ -1,3 +1,1 @@
-# architecture
-
-Directorio reservado para contenido futuro.
+../../../dotfiles/ai-rag/Documents/AI-RAG/architecture/README.md

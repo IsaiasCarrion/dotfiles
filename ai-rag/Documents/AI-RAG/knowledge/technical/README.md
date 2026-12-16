@@ -1,3 +1,1 @@
-# technical
-
-Directorio reservado para contenido futuro.
+../../../../dotfiles/ai-rag/Documents/AI-RAG/knowledge/technical/README.md

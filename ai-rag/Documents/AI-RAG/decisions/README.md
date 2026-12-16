@@ -1,3 +1,1 @@
-# decisions
-
-Directorio reservado para contenido futuro.
+../../../dotfiles/ai-rag/Documents/AI-RAG/decisions/README.md
