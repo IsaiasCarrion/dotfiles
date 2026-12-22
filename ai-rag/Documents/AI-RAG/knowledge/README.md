@@ -1,13 +1,13 @@
 # knowledge/
 
-Explanatory and factual knowledge, split by the kind of question it answers.
+Conocimiento explicativo y factual, dividido según el tipo de pregunta que responde.
 
-| Subdirectory | Answers |
+| Subdirectorio | Responde |
 | --- | --- |
-| [concepts/](concepts/README.md) | How does this technology work, in general? |
-| [technical/](technical/README.md) | What are the concrete values in this environment? |
-| [references/](references/README.md) | Which upstream source or syntax applies? |
+| [concepts/](concepts/README.md) | ¿Cómo funciona esta tecnología en general? |
+| [technical/](technical/README.md) | ¿Cuáles son los valores concretos de este entorno? |
+| [references/](references/README.md) | ¿Qué fuente upstream o sintaxis aplica? |
 
-Placement test: if the content would be false on another machine, it belongs in `technical/`; if it would still be true, in `concepts/`; if it is a pointer or a lookup table, in `references/`.
+Prueba de ubicación: si el contenido sería falso en otra máquina, pertenece a `technical/`; si seguiría siendo verdadero, a `concepts/`; si es un puntero o tabla de consulta, a `references/`.
 
-Nothing here contains procedures — those live in [runbooks/](../runbooks/README.md) — or decisions, which live in [decisions/](../decisions/README.md). See [INDEX.md](../INDEX.md) for the full map and [CONVENTIONS.md](../CONVENTIONS.md) for document format.
+Aquí no hay procedimientos — viven en [runbooks/](../runbooks/README.md) — ni decisiones, que viven en [decisions/](../decisions/README.md). Ver [INDEX.md](../INDEX.md) para el mapa completo y [CONVENTIONS.md](../CONVENTIONS.md) para el formato de documentos.
