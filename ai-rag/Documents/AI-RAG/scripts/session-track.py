@@ -20,24 +20,11 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-SOURCE = Path.home() / "dotfiles" / "ai-rag" / "Documents" / "AI-RAG"
-DOTFILES = Path.home() / "dotfiles"
+SOURCE = Path(__file__).resolve().parent.parent
+DOTFILES = SOURCE.parents[2]
 DEFAULT_STATE = Path.home() / ".local" / "state" / "ai-rag"
-DEFAULT_CONTEXT_FILE = DEFAULT_STATE / "context.json"
 STATUSES = {"ACTIVE", "COMPLETED", "INTERRUPTED", "NEEDS_REVIEW"}
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-SESSION_SECTIONS = [
-    "Identificación",
-    "Estado inicial",
-    "Trabajo realizado",
-    "Resultados",
-    "Decisiones",
-    "Problemas",
-    "Estado final",
-    "Suposiciones",
-    "Handoff",
-    "Fuentes",
-]
 HANDOFF_SECTIONS = [
     "Proyecto",
     "Objetivo",
@@ -108,27 +95,28 @@ def locked(state_dir: Path):
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
-def sessions_dir(state_dir: Path) -> Path:
+def sessions_dir(state_dir: Path, create: bool = True) -> Path:
     path = state_dir / "sessions"
-    path.mkdir(parents=True, exist_ok=True)
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def session_path(state_dir: Path, runtime_id: str) -> Path:
+def session_path(state_dir: Path, runtime_id: str, create: bool = True) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9._-]+", runtime_id):
         raise SystemExit(f"ERROR: runtime ID inválido: {runtime_id}")
-    return sessions_dir(state_dir) / f"{runtime_id}.json"
+    return sessions_dir(state_dir, create=create) / f"{runtime_id}.json"
 
 
 def load_session(state_dir: Path, runtime_id: str) -> dict:
-    path = session_path(state_dir, runtime_id)
+    path = session_path(state_dir, runtime_id, create=False)
     if not path.is_file():
         raise SystemExit(f"ERROR: sesión de runtime no encontrada: {runtime_id}")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save_session(state_dir: Path, data: dict) -> None:
-    path = session_path(state_dir, data["session_id"])
+    path = session_path(state_dir, data["session_id"], create=True)
     tmp = path.with_suffix(f".json.tmp.{os.getpid()}")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, path)
@@ -137,7 +125,7 @@ def save_session(state_dir: Path, data: dict) -> None:
 def find_by_agent_session(state_dir: Path, agent: str, agent_session_id: str) -> dict | None:
     if not agent_session_id:
         return None
-    for path in sessions_dir(state_dir).glob("*.json"):
+    for path in sessions_dir(state_dir, create=False).glob("*.json"):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -239,149 +227,6 @@ def action_lines(data: dict) -> tuple[list[str], list[str], list[str], list[str]
     return actions, commands, files, successes, failures
 
 
-def render_session(data: dict, title: str, objective: str) -> str:
-    day = date.today().isoformat()
-    runtime_id = data["session_id"]
-    project = data.get("project") or "general"
-    agent = data.get("agent") or "desconocido"
-    actions, commands, files, successes, failures = action_lines(data)
-    status = data.get("status", "ACTIVE")
-    started = data.get("started_at", day)
-    ended = data.get("ended_at") or "en curso / no registrado"
-    last = data.get("last_activity_at") or started
-    id_line = f"session-{day}-001"
-    action_text = "\n".join(
-        f"{i}. `{a.get('timestamp', '')}` — {redact(a.get('summary') or '', 300)}"
-        + (f" (estado: `{a.get('status')}`)" if a.get("status") else "")
-        for i, a in enumerate(actions, 1)
-    ) or "Sin acciones técnicas capturadas automáticamente."
-    commands_text = "\n\n".join(commands) or "No se capturaron comandos automáticamente."
-    files_text = "\n".join(f"| `{p}` | Registrado por captura automática |" for p in files) or "| — | Ninguno registrado |"
-    success_text = "\n".join(successes) or "- No registrado automáticamente."
-    failure_text = "\n".join(failures) or "- Ninguna registrada automáticamente."
-    error_text = redact(data.get("last_error") or "", 400) or "Ninguno registrado automáticamente."
-    handoff_path = data.get("handoff")
-    handoff_text = f"- **Handoff operativo:** `{handoff_path}`" if handoff_path else "- **Handoff operativo:** no generado en esta finalización."
-    return f'''---
-id: {id_line}
-title: {json.dumps(title, ensure_ascii=False)}
-type: session
-status: PENDING
-created: {day}
-updated: {day}
-project: {project}
-tags:
-  - session
-  - runtime-capture
-tools:
-  - {agent}
-confidence: medium
----
-
-# {title}
-
-## Identificación
-
-- **ID de sesión:** `{id_line}`
-- **ID de runtime:** `{runtime_id}`
-- **Fecha:** {day}
-- **Proyecto:** `{project}`
-- **Agente / herramienta:** `{agent}`
-- **Objetivo:** {objective or "No registrado automáticamente."}
-
-## Estado inicial
-
-- **Entorno:** Registrado por captura de runtime; completar detalles del host si son relevantes.
-- **Configuración existente:** Espacio de trabajo `{data.get("workspace") or SOURCE}`.
-- **Condiciones de partida:** Inicio de runtime `{started}`.
-
-## Trabajo realizado
-
-### Acciones
-
-{action_text}
-
-### Comandos ejecutados
-
-{commands_text}
-
-### Archivos creados o modificados
-
-| Ruta | Cambio |
-| --- | --- |
-{files_text}
-
-### Servicios y configuración afectados
-
-- No registrado automáticamente.
-
-## Resultados
-
-### Operaciones exitosas
-
-{success_text}
-
-### Operaciones fallidas
-
-{failure_text}
-
-### Pruebas y validación
-
-| Verificación | Comando | Resultado |
-| --- | --- | --- |
-| Validación de documentos | `python3 scripts/validate.py` | Pendiente de completar por el agente |
-| Recordatorio de documentación | `python3 scripts/check-docs.py --strict` | Pendiente de completar por el agente |
-
-### Evidencia de verificación
-
-```text
-Runtime session: {runtime_id}
-Agent: {agent}
-Estado de runtime: {status}
-Inicio: {started}
-Última actividad: {last}
-Fin: {ended}
-Último error: {error_text}
-```
-
-## Decisiones
-
-| Decisión | Justificación | Alternativas consideradas |
-| --- | --- | --- |
-| No registradas automáticamente. | — | — |
-
-## Problemas
-
-| Problema | Causa raíz | Solución o estado |
-| --- | --- | --- |
-| {error_text if data.get('last_error') else 'Ninguno registrado automáticamente.'} | No determinada automáticamente. | Revisar evidencia y completar. |
-
-## Estado final
-
-- **Estado actual:** Runtime `{status}`; finalización `{data.get('finalization_status', 'pending')}`.
-- **Funcionando:** No verificado automáticamente.
-- **No funcionando / no resuelto:** {error_text if data.get('last_error') else 'No registrado automáticamente.'}
-- **Tareas pendientes:** Completar la revisión humana o del agente y validar el espacio de trabajo.
-
-## Suposiciones
-
-- El registro refleja únicamente eventos capturados por el mecanismo de runtime. Los resultados de comandos no observados no se afirman.
-
-## Handoff
-
-- **Próximos pasos recomendados:** Revisar las acciones capturadas, completar la evidencia faltante y cerrar el estado del documento.
-{handoff_text}
-- **Archivos relevantes:** [INDEX.md](../../INDEX.md), [AGENTS.md](../../AGENTS.md).
-- **Dependencias:** Python 3 estándar; scripts locales de `scripts/`.
-- **Información necesaria para continuar:** Consultar el estado de runtime y los documentos modificados antes de continuar.
-
-## Fuentes
-
-- Estado de runtime `{runtime_id}` en `~/.local/state/ai-rag/sessions/{runtime_id}.json`, consultado el {day}.
-- Acciones y archivos modificados capturados por `scripts/session-track.py`.
-'''
-
-
 def render_handoff(data: dict, title: str, objective: str) -> str:
     day = date.today().isoformat()
     runtime_id = data["session_id"]
@@ -412,8 +257,8 @@ tools:
   - {agent}
 confidence: medium
 related:
-  - ../INDEX.md
-  - ../AGENTS.md
+  - ../../INDEX.md
+  - ../../AGENTS.md
 ---
 
 # {title}
@@ -449,8 +294,8 @@ Runtime `{runtime_id}` con estado `{status}` (última actividad: `{data.get("las
 
 ## Archivos relevantes
 
-- [INDEX.md](../INDEX.md)
-- [AGENTS.md](../AGENTS.md)
+- [INDEX.md](../../INDEX.md)
+- [AGENTS.md](../../AGENTS.md)
 
 ## Fuentes
 
@@ -475,25 +320,6 @@ def write_unique(folder: Path, day: str, slug: str, render, prefix: str, day_dat
     return candidate
 
 
-def cmd_context(args: argparse.Namespace) -> int:
-    project = validate_project(args.project)
-    workspace = str(Path(args.workspace).expanduser().resolve())
-    state_dir = resolve_state_dir(args.state_dir)
-    context_file = Path(args.context_file).expanduser() if args.context_file else DEFAULT_CONTEXT_FILE
-    context_file.parent.mkdir(parents=True, exist_ok=True)
-    data = {
-        "workspace": workspace,
-        "project": project,
-        "state_dir": str(state_dir),
-        "updated_at": now_iso(),
-    }
-    tmp = context_file.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, context_file)
-    print(context_file)
-    return 0
-
-
 def cmd_start(args: argparse.Namespace) -> int:
     state_dir = resolve_state_dir(args.state_dir)
     project = validate_project(args.project)
@@ -513,7 +339,7 @@ def cmd_start(args: argparse.Namespace) -> int:
         while True:
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             runtime_id = f"rt-{stamp}-{secrets.token_hex(3)}"
-            if not session_path(state_dir, runtime_id).exists():
+            if not session_path(state_dir, runtime_id, create=False).exists():
                 break
         started = now_iso()
         data = {
@@ -609,7 +435,7 @@ def cmd_activity(args: argparse.Namespace) -> int:
 def latest_session(state_dir: Path, agent: str | None, workspace: Path | None,
                    min_mtime_ns: int = 0) -> dict | None:
     candidates: list[dict] = []
-    for path in sessions_dir(state_dir).glob("*.json"):
+    for path in sessions_dir(state_dir, create=False).glob("*.json"):
         try:
             if path.stat().st_mtime_ns < min_mtime_ns:
                 continue
@@ -814,24 +640,6 @@ def cmd_finalize(args: argparse.Namespace) -> int:
             data["session_document"] = relative_to_root(root, str(doc))
             fm = parse_frontmatter(doc.read_text(encoding="utf-8"))
             data["document_id"] = fm.get("id")
-        if args.create_doc and not data.get("session_document"):
-            title = args.title or data.get("title") or f"Sesión {data.get('agent', 'agente')} {date.today().isoformat()}"
-            slug = args.slug or slugify(title)
-            objective = args.objective or data.get("objective") or "No registrado automáticamente."
-            day = date.today().isoformat()
-            doc = write_unique(
-                root / "sessions" / "active",
-                day,
-                slug,
-                lambda _: render_session(data, title, objective),
-                "session",
-                data,
-            )
-            data["session_document"] = doc.relative_to(root).as_posix()
-            fm = parse_frontmatter(doc.read_text(encoding="utf-8"))
-            data["document_id"] = fm.get("id")
-            if not args.no_stow:
-                apply_stow(root)
         if args.handoff:
             handoff = Path(args.handoff)
             if not handoff.is_absolute():
@@ -845,7 +653,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
             objective = args.objective or data.get("objective") or "Continuar el trabajo registrado en la sesión de runtime."
             day = date.today().isoformat()
             handoff = write_unique(
-                root / "handoff",
+                root / "handoff" / "pending",
                 day,
                 slug,
                 lambda _: render_handoff(data, title, objective),
@@ -896,7 +704,7 @@ def cmd_show(args: argparse.Namespace) -> int:
 def cmd_list(args: argparse.Namespace) -> int:
     state_dir = resolve_state_dir(args.state_dir)
     rows = []
-    for path in sorted(sessions_dir(state_dir).glob("*.json")):
+    for path in sorted(sessions_dir(state_dir, create=False).glob("*.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -921,11 +729,11 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 def incomplete_handoffs(root: Path) -> list[str]:
     issues: list[str] = []
-    folder = root / "handoff"
+    folder = root / "handoff" / "pending"
     if not folder.is_dir():
         return issues
     for path in sorted(folder.glob("*.md")):
-        if path.name in {"README.md", "TO-REVIEW.md"}:
+        if path.name == "README.md":
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -952,7 +760,7 @@ def cmd_recover(args: argparse.Namespace) -> int:
     review: list[str] = []
     missing_docs: list[str] = []
     broken_docs: list[str] = []
-    for path in sorted(sessions_dir(state_dir).glob("*.json")):
+    for path in sorted(sessions_dir(state_dir, create=False).glob("*.json")):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -1017,13 +825,6 @@ def build_parser() -> argparse.ArgumentParser:
     def add_root(p: argparse.ArgumentParser) -> None:
         p.add_argument("--root", type=Path, default=SOURCE, help="raíz del espacio de trabajo")
 
-    p = sub.add_parser("context", help="escribe contexto para el plugin de OpenCode")
-    p.add_argument("--workspace", required=True)
-    p.add_argument("--project", default="ai-rag")
-    p.add_argument("--state-dir", type=Path, default=None)
-    p.add_argument("--context-file", default=None)
-    p.set_defaults(func=cmd_context)
-
     p = sub.add_parser("start", help="inicia o reutiliza una sesión de runtime")
     add_root(p)
     p.add_argument("--workspace", default=None)
@@ -1084,16 +885,14 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--state-dir", type=Path, default=None)
         p.set_defaults(func=func)
 
-    p = sub.add_parser("finalize", help="crea o vincula documento de sesión y handoff")
+    p = sub.add_parser("finalize", help="vincula documentos definitivos y crea handoff pendiente")
     add_root(p)
     p.add_argument("--runtime", required=True)
     p.add_argument("--title", default=None)
-    p.add_argument("--slug", default=None)
     p.add_argument("--objective", default=None)
     p.add_argument("--summary", default=None)
     p.add_argument("--doc", default=None)
     p.add_argument("--handoff", default=None)
-    p.add_argument("--create-doc", action="store_true")
     p.add_argument("--create-handoff", action="store_true")
     p.add_argument("--handoff-title", default=None)
     p.add_argument("--handoff-slug", default=None)

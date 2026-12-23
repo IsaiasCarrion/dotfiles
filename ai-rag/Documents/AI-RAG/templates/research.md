@@ -1,6 +1,6 @@
 ---
 id: research-titulo-corto
-title: "<Pregunta de investigación>"
+title: "<Pregunta o conclusión de la investigación>"
 type: research
 status: PENDING
 created: YYYY-MM-DD
@@ -13,27 +13,28 @@ related:
   - <ruta/relativa/a/documento-relacionado.md>
 ---
 
-# <Pregunta de investigación>
+# <Pregunta o conclusión de la investigación>
 
 ## Pregunta
 
-<Qué se está decidiendo o investigando.>
+<Qué se está decidiendo o investigando y por qué.>
 
-## Hallazgos
+## Hipótesis
 
-- **VERIFIED:** <hecho con evidencia.>
+- <Hipótesis y criterio de falsación.>
+
+## Evidencia y observaciones
+
+- **VERIFIED:** <hecho con evidencia y fecha.>
 - **ASSUMED:** <suposición.>
-- **PROPOSED:** <propuesta.>
 
-## Opciones
+## Análisis
 
-| Opción | Trade-offs |
-| --- | --- |
-| <opción> | <ventajas y desventajas> |
+<Interpretación separada de la evidencia.>
 
-## Recomendación
+## Conclusión
 
-<Próximo paso propuesto y la evidencia necesaria para confirmarlo.>
+<Hallazgo, confianza y próximo paso propuesto.>
 
 ## Preguntas abiertas
 
@@ -41,4 +42,4 @@ related:
 
 ## Fuentes
 
-- <Evidencia y referencias.>
+- <Evidencia, experimentos, rutas y referencias usadas.>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a pending AI-RAG handoff from templates/handoff.md."""
+"""Create a pending AI-RAG handoff in handoff/pending/ from templates/handoff.md."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-SOURCE = Path.home() / "dotfiles" / "ai-rag" / "Documents" / "AI-RAG"
-DOTFILES = Path.home() / "dotfiles"
+SOURCE = Path(__file__).resolve().parent.parent
+DOTFILES = SOURCE.parents[2]
 
 
 def slugify(value: str) -> str:
@@ -28,7 +28,7 @@ def slugify(value: str) -> str:
 def next_id(root: Path, day: str) -> str:
     pattern = re.compile(rf"^id:\s*handoff-{re.escape(day)}-(\d{{3}})\s*$", re.M)
     highest = 0
-    folder = root / "handoff"
+    folder = root / "handoff" / "pending"
     if folder.is_dir():
         for path in folder.rglob("*.md"):
             match = pattern.search(path.read_text())
@@ -66,7 +66,7 @@ def main() -> int:
     day = date.today().isoformat()
     slug = args.slug or slugify(args.title)
     doc_id = next_id(root, day)
-    target = root / "handoff" / f"{day}-{slug}.md"
+    target = root / "handoff" / "pending" / f"{day}-{slug}.md"
     if target.exists():
         raise SystemExit(f"ERROR: ya existe {target}")
 
@@ -74,6 +74,7 @@ def main() -> int:
     replacements = [
         ("id: handoff-YYYY-MM-DD-001", f"id: {doc_id}"),
         ('title: "<Título breve del handoff>"', f"title: {json.dumps(args.title, ensure_ascii=False)}"),
+        ("status: PENDING", f"status: {args.status}"),
         ("created: YYYY-MM-DD", f"created: {day}"),
         ("updated: YYYY-MM-DD", f"updated: {day}"),
         ("project: general", f"project: {args.project}"),

@@ -11,24 +11,48 @@ export AI_RAG_PROJECT="$PROJECT"
 export AI_RAG_STATE_DIR="$STATE_DIR"
 export AI_RAG_WORKSPACE="$SOURCE_DIR"
 
-# Escribe el contexto que lee el plugin local de OpenCode (el servidor persistente
-# de OpenCode no hereda variables de entorno de cada invocación del wrapper).
-python3 "$TRACKER" context \
-  --workspace "$SOURCE_DIR" --project "$PROJECT" --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
+cd "$SOURCE_DIR"
+
+# Los comandos de inspección del binario no crean una sesión de runtime.
+SKIP_TRACK=0
+case "${1:-}" in
+  --version|-v|--help|-h|models|auth|mcp|debug|stats|export|import|serve|upgrade|uninstall|plugin)
+    SKIP_TRACK=1
+    ;;
+esac
+if [ "$SKIP_TRACK" -eq 1 ]; then
+  exec opencode "$@"
+fi
+
+OBJECTIVE="${AI_RAG_OBJECTIVE:-}"
+START_ARGS=(start --root "$SOURCE_DIR" --workspace "$SOURCE_DIR" --agent opencode --project "$PROJECT" --state-dir "$STATE_DIR")
+if [ -n "$OBJECTIVE" ]; then
+  START_ARGS+=(--objective "$OBJECTIVE")
+fi
+RUNTIME="$(python3 "$TRACKER" "${START_ARGS[@]}")"
+export AI_RAG_RUNTIME_ID="$RUNTIME"
 
 mkdir -p "$STATE_DIR/markers"
-MARKER="$STATE_DIR/markers/opencode-$$-$RANDOM.marker"
+MARKER="$STATE_DIR/markers/$RUNTIME.marker"
 : > "$MARKER"
 
-cd "$SOURCE_DIR"
 set +e
 opencode "$@"
 RC=$?
 set -e
 
-# Complementa la captura del plugin (por ejemplo, redirecciones de shell dentro
-# del espacio de trabajo) y se apoya en el estado de runtime ya existente.
-python3 "$TRACKER" record-files --root "$SOURCE_DIR" --agent opencode \
+python3 "$TRACKER" record-files --root "$SOURCE_DIR" --runtime "$RUNTIME" \
   --since-marker "$MARKER" --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
 rm -f "$MARKER"
+
+if [ "$RC" -eq 0 ]; then
+  python3 "$TRACKER" complete --runtime "$RUNTIME" --exit-code 0 --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
+elif [ "$RC" -ge 128 ]; then
+  SIGNAL=$((RC - 128))
+  python3 "$TRACKER" interrupt --runtime "$RUNTIME" --exit-code "$RC" \
+    --reason "proceso OpenCode terminado por señal $SIGNAL" --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
+else
+  python3 "$TRACKER" needs-review --runtime "$RUNTIME" --exit-code "$RC" \
+    --reason "OpenCode finalizó con código $RC" --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
+fi
 exit "$RC"

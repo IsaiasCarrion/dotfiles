@@ -2,7 +2,7 @@
 
 Punto de entrada principal de la base de conocimiento técnico persistente en `~/Documents/AI-RAG`.
 
-Este espacio de trabajo registra qué se hizo, por qué, qué cambió, qué funcionó o falló y cómo continuar. Es compartido por humanos, OpenCode, Hermes y agentes futuros mediante Markdown plano y búsqueda determinista en el sistema de archivos.
+Este espacio de trabajo es un sistema Markdown portable, compartido por humanos y agentes (OpenCode, Hermes y herramientas futuras) mediante búsqueda determinista en el sistema de archivos. No contiene configuración específica de agentes.
 
 ## Empezar aquí
 
@@ -10,71 +10,56 @@ Lee en este orden antes de empezar a trabajar:
 
 1. [AGENTS.md](AGENTS.md) — instrucciones universales para agentes.
 2. [CONTEXT.md](CONTEXT.md) — entorno, espacio de trabajo y preferencias.
-3. [RULES.md](RULES.md) — etiquetas de estado, reglas de integridad y flujo de promoción.
-4. [CONVENTIONS.md](CONVENTIONS.md) — esquema de metadatos, enlaces, nombres y plantillas.
+3. [RULES.md](RULES.md) — etiquetas de estado, integridad, promoción y runtime.
+4. [CONVENTIONS.md](CONVENTIONS.md) — metadatos, nombres, enlaces y plantillas.
 
 ## Mapa de directorios
 
 | Directorio | Propósito | Punto de entrada |
 | --- | --- | --- |
-| `architecture/` | Estado actual construido de los sistemas | [architecture/README.md](architecture/README.md) |
+| `agents/` | Guías de integración específicas por agente | [agents/README.md](agents/README.md) |
+| `architecture/` | Estado actual construido de sistemas y flujos | [architecture/README.md](architecture/README.md) |
 | `decisions/` | ADR y razonamiento de decisiones | [decisions/README.md](decisions/README.md) |
-| `drafts/` | Notas de trabajo no verificadas | [drafts/README.md](drafts/README.md) |
-| `handoff/` | Handoffs operativos entre agentes y cola de revisión humana | [handoff/README.md](handoff/README.md) |
-| `knowledge/` | Conceptos, hechos técnicos y referencias reutilizables | [knowledge/README.md](knowledge/README.md) |
+| `handoff/` | Transferencias temporales entre agentes | [handoff/README.md](handoff/README.md) |
+| `knowledge/` | Conceptos, hechos técnicos y referencias de consulta | [knowledge/README.md](knowledge/README.md) |
 | `projects/` | Intención, alcance y progreso de proyectos | [projects/README.md](projects/README.md) |
-| `research/` | Investigaciones abiertas y hallazgos validados | [research/README.md](research/README.md) |
+| `research/` | Investigaciones abiertas y archivadas | [research/README.md](research/README.md) |
 | `runbooks/` | Procedimientos accionables verificados | [runbooks/README.md](runbooks/README.md) |
-| `sessions/` | Evidencia histórica de sesiones de trabajo | [sessions/README.md](sessions/README.md) |
-| `templates/` | Plantillas de documentos canónicas | [templates/README.md](templates/README.md) |
-| `agents/` | Instrucciones de integración específicas por agente | [agents/README.md](agents/README.md) |
 | `scripts/` | Herramientas locales de operación y validación | [scripts/README.md](scripts/README.md) |
+| `templates/` | Plantillas de documentos canónicas | [templates/README.md](templates/README.md) |
 
 ## Documentos importantes
 
 - [CHANGELOG.md](CHANGELOG.md) — cambios en la base de conocimiento.
-- [handoff/TO-REVIEW.md](handoff/TO-REVIEW.md) — cola de revisión activa.
-- [templates/session.md](templates/session.md) — estructura obligatoria del registro de sesión.
-- [templates/handoff.md](templates/handoff.md) — estructura de handoff operativo entre agentes.
-- [scripts/validate.py](scripts/validate.py) — validación de estructura, metadatos y enlaces.
-- [scripts/check-docs.py](scripts/check-docs.py) — recordatorio de sesiones activas y handoffs incompletos.
-- [scripts/session-track.py](scripts/session-track.py) — estado de runtime, captura, finalización y recuperación de sesiones.
-- [handoff/2026-12-22-flujo-operativo-multiagente.md](handoff/2026-12-22-flujo-operativo-multiagente.md) — handoff operativo de la implementación multiagente.
-- [handoff/2026-12-22-continuacion-captura-sesiones.md](handoff/2026-12-22-continuacion-captura-sesiones.md) — handoff de continuación de captura de sesiones.
+- [templates/handoff.md](templates/handoff.md) — estructura de handoff temporal.
+- [scripts/validate.py](scripts/validate.py) — validación de estructura, metadatos, enlaces, referencias obsoletas, huérfanos, permisos y Stow.
+- [scripts/check-docs.py](scripts/check-docs.py) — comprobación de handoffs pendientes.
+- [scripts/session-track.py](scripts/session-track.py) — estado de runtime, finalización y recuperación.
+- [runbooks/maintenance/operar-sesiones-runtime.md](runbooks/maintenance/operar-sesiones-runtime.md) — procedimiento para operar el runtime y los handoffs.
 
 ## Proyectos activos
 
-- [projects/development/ai-rag.md](projects/development/ai-rag.md) — proyecto de memoria técnica compartida y flujo operativo multiagente.
+- [projects/development/ai-rag/overview.md](projects/development/ai-rag/overview.md) — proyecto AI-RAG: memoria técnica portable y runtime independiente de agentes.
 
-Áreas de proyectos existentes:
+Áreas disponibles para proyectos futuros: `projects/career/`, `projects/development/` y `projects/homelab/`. Crea solo el proyecto y los archivos opcionales que tengan contenido real.
 
-- [projects/homelab/README.md](projects/homelab/README.md)
-- [projects/development/README.md](projects/development/README.md)
-- [projects/career/README.md](projects/career/README.md)
+## Arquitectura, conocimiento y runbooks
 
-## Conocimiento y reportes recientes
-
-- [research/ai-rag-workspace-audit-recovery.md](research/ai-rag-workspace-audit-recovery.md) — informe de auditoría, recuperación e implementación de este espacio de trabajo (2026-12-22).
-- [research/ai-rag-operational-workflow.md](research/ai-rag-operational-workflow.md) — informe de arquitectura operativa, integración de agentes, automatización y pruebas (2026-12-22).
-- [research/ai-rag-session-capture.md](research/ai-rag-session-capture.md) — auditoría de ciclo de vida, estado de runtime, captura, finalización, recuperación y pruebas (2026-12-22).
-- [sessions/archive/2026-12-22-ai-rag-audit-recovery.md](sessions/archive/2026-12-22-ai-rag-audit-recovery.md) — registro de sesión del trabajo de recuperación.
-- [sessions/archive/2026-12-22-spanish-translation.md](sessions/archive/2026-12-22-spanish-translation.md) — registro de sesión de la traducción al español.
-- [sessions/archive/2026-12-22-flujo-operativo-multiagente.md](sessions/archive/2026-12-22-flujo-operativo-multiagente.md) — registro de sesión del flujo operativo multiagente.
-- [sessions/archive/2026-12-22-captura-sesiones-runtime.md](sessions/archive/2026-12-22-captura-sesiones-runtime.md) — registro de sesión de captura confiable de sesiones.
+- [architecture/README.md](architecture/README.md) — estado construido; incluye [workspace.md](architecture/system/workspace.md) y [documentation.md](architecture/workflows/documentation.md).
+- [knowledge/README.md](knowledge/README.md) — conocimiento reutilizable; incluye [runtime de AI-RAG](knowledge/technical/ai-rag-runtime.md) y [referencia rápida de rutas y estados](knowledge/references/ai-rag-rutas.md).
+- [runbooks/README.md](runbooks/README.md) — procedimientos; incluye [operar sesiones de runtime](runbooks/maintenance/operar-sesiones-runtime.md).
 
 ## Decisiones de arquitectura
 
-- [decisions/ADR-0001-iniciar-agentes-desde-fuente-stow.md](decisions/ADR-0001-iniciar-agentes-desde-fuente-stow.md) — ADR aceptado: iniciar agentes desde la fuente canónica de Stow.
+- [ADR-0001: Iniciar agentes desde la fuente canónica de Stow](decisions/ADR/ADR-0001-iniciar-agentes-desde-fuente-stow.md) — ADR aceptado sobre el inicio de agentes.
+- [ADR-0002: Estructura portable y runtime independiente de agentes](decisions/ADR/ADR-0002-estructura-portable-ai-rag.md) — ADR aceptado sobre la jerarquía actual y la retirada de configuración específica de agentes.
 
-Las nuevas decisiones usan [templates/decision.md](templates/decision.md) y `decisions/ADR-NNNN-titulo-corto.md`.
+Las nuevas decisiones usan [templates/decision.md](templates/decision.md) y `decisions/ADR/ADR-NNNN-titulo-corto.md`.
 
-## Runbooks
+## Investigación y handoffs
 
-Todavía no hay runbooks verificados. Áreas:
-
-- [runbooks/deployment/README.md](runbooks/deployment/README.md)
-- [runbooks/maintenance/README.md](runbooks/maintenance/README.md)
-- [runbooks/troubleshooting/README.md](runbooks/troubleshooting/README.md)
+- [research/README.md](research/README.md) — estructura para investigaciones desde cero; no hay investigaciones activas registradas.
+- [handoff/pending/README.md](handoff/pending/README.md) — handoffs temporales; no hay handoffs pendientes registrados.
 
 ## Instrucciones de recuperación
 
@@ -85,7 +70,7 @@ Busca en este orden:
 3. Documentos relevantes de proyecto y arquitectura.
 4. Decisiones relevantes.
 5. Conocimiento y runbooks.
-6. Sesiones históricas cuando se necesite evidencia.
+6. Investigación activa o handoff pendiente solo si la tarea está en curso o debe continuar.
 
 Comandos útiles desde la raíz del espacio de trabajo:
 
@@ -95,18 +80,18 @@ rg -n '^id:|^type:|^status:|^project:' --glob '*.md'
 rg --files --glob '*.md'
 ```
 
-Los estados de frontmatter son `VERIFIED`, `ASSUMED`, `PROPOSED`, `PENDING` y `OBSOLETE`. Una sesión es evidencia histórica; los hechos reutilizables pertenecen a conocimiento, decisiones o arquitectura, y los procedimientos pertenecen a runbooks.
+Los estados de frontmatter son `VERIFIED`, `ASSUMED`, `PROPOSED`, `PENDING` y `OBSOLETE`. Los estados de runtime (`ACTIVE`, `COMPLETED`, `INTERRUPTED`, `NEEDS_REVIEW`) viven fuera del repositorio.
 
 ## Integración de agentes
 
-- [agents/opencode.md](agents/opencode.md) — configuración verificada y flujo de trabajo de OpenCode.
-- [agents/hermes.md](agents/hermes.md) — configuración verificada y flujo de trabajo de Hermes.
+- [agents/opencode.md](agents/opencode.md) — integración verificada y flujo de trabajo de OpenCode.
+- [agents/hermes.md](agents/hermes.md) — integración verificada y flujo de trabajo de Hermes.
 - [AGENTS.md](AGENTS.md) — instrucciones compartidas que ambos cargan cuando se inician en la fuente canónica o mediante los wrappers de `scripts/`.
-- Inicio recomendado: `scripts/opencode-ai-rag.sh` y `scripts/hermes-ai-rag.sh`; iniciar en `~/Documents/AI-RAG` no carga el `AGENTS.md` del proyecto por la resolución de symlinks de Stow.
-- Los wrappers registran estado de runtime local en `~/.local/state/ai-rag/`; OpenCode usa además el plugin local `.opencode/plugins/ai-rag-session.ts`; `scripts/session-track.py` consulta, finaliza y recupera sesiones.
+- Inicio recomendado: `scripts/opencode-ai-rag.sh` y `scripts/hermes-ai-rag.sh`; Hermes no carga el `AGENTS.md` del proyecto iniciado en `~/Documents/AI-RAG` por la contención de symlinks de Stow, mientras que OpenCode `2.6.6` sí lo cargó en el destino durante la verificación del 2026-12-22. Los wrappers siguen siendo la vía uniforme de inicio y captura de runtime.
+- Los wrappers registran estado de runtime local en `~/.local/state/ai-rag/` y archivos modificados por instantánea; no hay plugin local ni hooks globales. `scripts/session-track.py` consulta, finaliza y recupera sesiones.
 
 ## Convenciones y plantillas
 
 - [CONVENTIONS.md](CONVENTIONS.md) — esquema canónico de frontmatter y reglas de escritura.
 - [templates/README.md](templates/README.md) — lista de plantillas.
-- [RULES.md](RULES.md) — reglas de integridad y promoción.
+- [RULES.md](RULES.md) — reglas de integridad, promoción, investigación y runtime.

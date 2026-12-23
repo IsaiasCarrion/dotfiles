@@ -15,25 +15,29 @@ related:
 
 # ADR-NNNN: <Decisión>
 
-## Contexto
+## Contexto y problema
 
-<La situación y las restricciones en el momento de decidir.>
-
-## Decisión
-
-<Qué se decidió, en presente.>
-
-## Consecuencias
-
-- **Positivas:** <beneficios>
-- **Negativas:** <costos o riesgos>
-- **Trade-offs aceptados:** <qué se sacrifica>
+<La situación, restricciones y problema concreto en el momento de decidir.>
 
 ## Alternativas consideradas
 
 | Alternativa | Motivo por el que no se eligió |
 | --- | --- |
 | <opción> | <motivo> |
+
+## Decisión
+
+<Qué se decidió, en presente.>
+
+## Justificación
+
+<Por qué esta opción es la mejor dadas las restricciones y la evidencia.>
+
+## Consecuencias
+
+- **Positivas:** <beneficios>
+- **Negativas:** <costos o riesgos>
+- **Trade-offs aceptados:** <qué se sacrifica>
 
 ## Estado
 

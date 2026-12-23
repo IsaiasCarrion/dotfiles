@@ -1,16 +1,30 @@
 # research/
 
-Investigaciones que todavía no son conocimiento permanente.
+Investigaciones que todavía no son conocimiento permanente. Cada investigación es un directorio propio; no hay notas planas sueltas ni directorios `pending/`/`validated/`.
 
-| Subdirectorio | Significado |
-| --- | --- |
-| [pending/](pending/README.md) | Preguntas abiertas, hipótesis y evidencia incompleta |
-| [validated/](validated/README.md) | Hallazgos confirmados por evidencia pero aún no promovidos |
+## Estructura
 
-Usa [templates/research.md](../templates/research.md). Promueve los hallazgos validados a `knowledge/`, `decisions/`, `architecture/` o `runbooks/` y enlaza la investigación original.
+```text
+research/
+├── active/<nombre>/
+│   ├── README.md        (opcional: pregunta, alcance, índice)
+│   ├── sources.md       (opcional: fuentes externas y referencias usadas)
+│   ├── hypotheses.md    (opcional: hipótesis y criterios de falsación)
+│   ├── experiments/     (opcional: procedimientos y configuraciones probadas)
+│   ├── evidence/        (opcional: salidas, datos y observaciones saneadas)
+│   ├── analysis.md      (opcional: interpretación de la evidencia)
+│   └── conclusion.md    (opcional: conclusión y próximos pasos)
+└── archive/<nombre>/    (investigación completada, si se conserva)
+```
 
-## Informes
+Crea solo los archivos que aporten valor; no dejes carpetas ni plantillas vacías. Distingue siempre hipótesis, observaciones, interpretación y conclusiones. Las fuentes externas pertenecen a la investigación que las usa; `knowledge/references/` es material permanente de consulta, no bibliografía.
 
-- [ai-rag-workspace-audit-recovery.md](ai-rag-workspace-audit-recovery.md) — informe detallado de auditoría, recuperación e implementación (2026-12-22).
-- [ai-rag-operational-workflow.md](ai-rag-operational-workflow.md) — arquitectura operativa, integración de OpenCode y Hermes, automatización, handoffs y pruebas (2026-12-22).
-- [ai-rag-session-capture.md](ai-rag-session-capture.md) — auditoría de ciclo de vida, estado de runtime, captura, finalización, recuperación y pruebas controladas (2026-12-22).
+## Ciclo de vida
+
+1. Crea `research/active/<nombre>/` y registra la pregunta y las fuentes relevantes.
+2. Separa hipótesis de evidencia; enlaza experimentos y observaciones.
+3. Analiza y concluye con el nivel de confianza y las afirmaciones no verificadas.
+4. Si se completa, puedes moverlo a `research/archive/<nombre>/`.
+5. Promueve las conclusiones útiles a `knowledge/`, `projects/`, `runbooks/`, `architecture/` o `decisions/ADR/` y enlaza la investigación como fundamento desde el documento definitivo.
+
+Usa [templates/research.md](../templates/research.md) para conclusiones o notas técnicas con frontmatter. No hay investigaciones activas registradas actualmente.

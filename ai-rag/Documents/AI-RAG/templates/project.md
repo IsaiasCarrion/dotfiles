@@ -32,7 +32,7 @@ related:
 
 ## Decisiones y arquitectura
 
-- <Enlaces a ADR y documentos de arquitectura.>
+- <Enlaces a ADR, arquitectura, conocimiento y runbooks.>
 
 ## Próximos pasos
 

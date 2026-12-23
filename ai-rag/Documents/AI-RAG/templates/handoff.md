@@ -45,8 +45,8 @@ confidence: medium
 
 ## Archivos relevantes
 
-- [INDEX.md](../INDEX.md)
-- <Enlaces relativos a los documentos que necesita el siguiente agente.>
+- [INDEX.md](../../INDEX.md)
+- <Enlaces relativos a los documentos definitivos que necesita el siguiente agente.>
 
 ## Fuentes
 

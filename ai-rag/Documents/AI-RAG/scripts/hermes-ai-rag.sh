@@ -57,8 +57,6 @@ set -e
 
 python3 "$TRACKER" record-files --root "$SOURCE_DIR" --runtime "$RUNTIME" \
   --since-marker "$MARKER" --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
-python3 "$TRACKER" context --workspace "$SOURCE_DIR" --project "$PROJECT" \
-  --state-dir "$STATE_DIR" >/dev/null 2>&1 || true
 rm -f "$MARKER"
 
 if [ "$RC" -eq 0 ]; then

@@ -22,16 +22,17 @@ Observado: 2026-12-22
 - Opciones de Stow: `.stowrc` contiene `--no-folding`; nunca uses `stow --adopt`.
 - El repositorio de dotfiles es la fuente de verdad para los archivos gestionados. Edita la fuente y luego ejecuta Stow.
 - La recuperación es búsqueda determinista en Markdown y enlaces relativos; no se usan bases de datos vectoriales ni embeddings.
+- El espacio de trabajo no contiene configuración específica de agentes ni un directorio permanente de sesiones, borradores o configuraciones globales.
 
 ## Agentes e instrucciones
 
 Observado: 2026-12-22
 
-- OpenCode `2.6.6`: carga `~/.config/opencode/AGENTS.md` y el `AGENTS.md` del directorio de trabajo. Iniciado en el destino `~/Documents/AI-RAG` no carga el `AGENTS.md` del espacio de trabajo porque el symlink resuelve fuera del directorio; iniciado en la fuente canónica sí lo carga.
-- Hermes `1.0.0`: busca `.hermes.md`/`HERMES.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md` y `.cursorrules`, pero descarta archivos de contexto cuyo destino resuelva fuera del directorio del proyecto; por eso el destino con symlinks tampoco funciona para su autoinyección.
-- Ambos deben iniciarse desde `~/dotfiles/ai-rag/Documents/AI-RAG/` o mediante `scripts/opencode-ai-rag.sh` y `scripts/hermes-ai-rag.sh`.
-- Los wrappers registran estado de runtime local en `~/.local/state/ai-rag/` (separado de los documentos Markdown y de `~/.local/state/opencode` o `~/.hermes/state.db`). OpenCode captura acciones mediante el plugin local `.opencode/plugins/ai-rag-session.ts`; Hermes captura inicio/fin y archivos modificados por instantánea desde el wrapper.
-- No se modificaron configuraciones globales de OpenCode ni Hermes ni se activaron hooks globales. Hermes no carga plugins de proyecto; sus hooks de shell seguirían requiriendo edición de `~/.hermes/config.yaml` con consentimiento.
+- OpenCode `2.6.6`: carga `~/.config/opencode/AGENTS.md` y el `AGENTS.md` del directorio de trabajo. Verificación del 2026-12-22: cargó el `AGENTS.md` de AI-RAG tanto en la fuente canónica como en el destino `~/Documents/AI-RAG` (el symlink resolvió al archivo fuente); una prueba de control en `/tmp` no recibió esas instrucciones. Una comprobación anterior había documentado lo contrario; esta prueba no reprodujo esa limitación.
+- Hermes `1.0.0`: busca `.hermes.md`/`HERMES.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md` y `.cursorrules`, pero descarta archivos de contexto cuyo destino resuelva fuera del directorio del proyecto; por eso el destino con symlinks no funciona para su autoinyección y sí la fuente canónica.
+- Se recomienda iniciar ambos desde `~/dotfiles/ai-rag/Documents/AI-RAG/` o mediante `scripts/opencode-ai-rag.sh` y `scripts/hermes-ai-rag.sh`: es obligatorio para Hermes y aporta una vía uniforme y captura de runtime para OpenCode.
+- Los wrappers registran estado de runtime local en `~/.local/state/ai-rag/` (separado de los documentos Markdown y de `~/.local/state/opencode` o `~/.hermes/state.db`). Registran inicio, fin y archivos modificados por instantánea; no capturan acciones individuales por herramienta.
+- No se modificaron configuraciones globales de OpenCode ni Hermes ni se activaron hooks o plugins globales. El antiguo plugin local de OpenCode fue retirado del paquete; la captura de ambos agentes es uniforme por instantánea.
 
 ## Filosofía de infraestructura
 

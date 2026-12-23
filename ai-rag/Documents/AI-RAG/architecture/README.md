@@ -1,9 +1,11 @@
 # architecture/
 
-Estado actual construido de sistemas e infraestructura. Los hechos aquí describen lo que existe ahora y llevan una fecha de observación.
+Estado actual construido de sistemas y flujos. Los hechos aquí describen lo que existe ahora y llevan una fecha de observación; el razonamiento histórico vive en [decisions/](../decisions/README.md) y los procedimientos en [runbooks/](../runbooks/README.md).
 
-| Documento | Estado |
-| --- | --- |
-| Todavía no hay documentos de arquitectura registrados. | Agrega un documento cuando se verifique el diseño de un sistema o infraestructura. |
+| Subdirectorio | Responsabilidad | Documentos |
+| --- | --- | --- |
+| `system/` | Componentes, límites y estructura construida | [workspace.md](system/workspace.md) |
+| `workflows/` | Flujos operativos y documentales vigentes | [documentation.md](workflows/documentation.md) |
+| `standards/` | Solo estándares técnicos construidos que no dupliquen gobernanza | Se creará cuando exista contenido propio; los estándares canónicos están en [CONVENTIONS.md](../CONVENTIONS.md) y [RULES.md](../RULES.md). |
 
-Usa [templates/knowledge.md](../templates/knowledge.md) como punto de partida cuando no haga falta una plantilla específica de arquitectura, o crea un documento `type: architecture` siguiendo [CONVENTIONS.md](../CONVENTIONS.md). El razonamiento pertenece a [decisions/](../decisions/README.md); los procedimientos pertenecen a [runbooks/](../runbooks/README.md).
+Un documento de arquitectura usa `type: architecture` y [templates/architecture.md](../templates/architecture.md). No dupliques reglas de [AGENTS.md](../AGENTS.md) ni de [CONVENTIONS.md](../CONVENTIONS.md): enlázalas.

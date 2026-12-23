@@ -31,7 +31,7 @@ related:
 
 ## Documentos relacionados
 
-- <Enlaces relativos a decisiones, arquitectura, runbooks o sesiones.>
+- <Enlaces relativos a decisiones, arquitectura, runbooks, proyectos o investigaciones.>
 
 ## Fuentes
 
