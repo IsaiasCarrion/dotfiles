@@ -1,15 +1,18 @@
 # Aplicaciones
 
-Ghostty, Zed, OpenCode y Obsidian están en `packages/apps.txt` y se instalan
-desde los **repositorios oficiales** de Arch. No hay instaladores remotos,
-AppImages administrados ni paquetes Flatpak obligatorios.
+Ghostty, OpenCode y Obsidian están en `packages/apps.txt` y se instalan desde
+los **repositorios oficiales** de Arch. Zed es **opcional**: está en
+`packages/optional.txt` y solo se instala con `--with-optional` (o a mano con
+`pacman`). No hay instaladores remotos, AppImages administrados ni paquetes
+Flatpak obligatorios.
 
-Omarchy ya trae **Obsidian**, **Ghostty** y **OpenCode**. Además, `gh`,
-`opencode` y `uv` se instalan a través de mise
-(`/etc/mise/conf.d/omarchy-tools.toml`). Por eso el instalador omite esos
-paquetes cuando ya están presentes o los provee Omarchy; los manifiestos los
-conservan para instalaciones de Arch puro. Zed no forma parte de la imagen base
-y se instala con `packages/apps.txt`.
+Omarchy ya trae **Obsidian**, **Ghostty**, **OpenCode** y el CLI de GitHub.
+En Omarchy 4.6+ se instalan como paquetes pacman; versiones anteriores los
+proveían mediante mise (`/etc/mise/conf.d/omarchy-tools.toml`). El instalador
+omite cualquier paquete que ya esté instalado o que mise provea; los manifiestos
+lo conservan para instalaciones de Arch puro y CachyOS. Zed no forma parte de la
+imagen base y no es necesario para ninguna configuración de este repositorio;
+si falta, `verify.sh` lo informa pero no marca un fallo.
 
 ## Ghostty
 
@@ -27,7 +30,10 @@ ghostty +validate-config
 
 ## Zed
 
-- Paquete: `zed` (`extra`). En este equipo **no está instalado** actualmente.
+- Paquete: `zed` (`extra`), opcional (`packages/optional.txt`). En este equipo
+  **no está instalado** actualmente y `verify.sh` lo informa como opcional.
+- Se instala con `./scripts/install-packages.sh --with-optional` o
+  `sudo pacman -S zed` (o `./bootstrap.sh --with-optional`).
 - Datos personales: `~/.config/zed/` y `~/.local/share/zed/` **no se tocan**.
 - El repositorio no versiona configuración de Zed; si más adelante querés
   administrarla, creá un paquete Stow aparte después de revisar que no tenga
@@ -43,8 +49,8 @@ En Arch el paquete `zed` instala `/usr/bin/zeditor`; `~/.bashrc` crea el alias
 
 ## OpenCode
 
-- Paquete: `opencode` (`extra`, V2). En este equipo se usa OpenCode 2.3.0 vía
-  mise; el instalador no agrega el paquete pacman encima.
+- Paquete: `opencode` (`extra`, V2). En este equipo está instalado por pacman;
+  si una versión de Omarchy lo provee por mise, el instalador no lo duplica.
 - Configuración del repo: `opencode/.config/opencode/*.jsonc` y `AGENTS.md`.
 - Omarchy aporta `~/.config/opencode/opencode.json` y `cli.json`; el repo se
   fusiona sobre ellos sin reemplazarlos. Detalle: [opencode.md](opencode.md).
@@ -104,7 +110,7 @@ Nunca ejecuta `netbird up` ni maneja setup keys.
 | Aplicación | Integración | Instalación | Actualización |
 |---|---|---|---|
 | Ghostty | Omarchy (tema/config) | `apps.txt` solo si falta | `omarchy update` |
-| Zed | Bootstrap | pacman (`apps.txt`) | `omarchy update` |
+| Zed | Opcional (sin config del repo) | `--with-optional` o `pacman -S zed` | `omarchy update` |
 | OpenCode | Repo + base de Omarchy | pacman o mise (`apps.txt`) | `omarchy update` |
 | Obsidian | Omarchy | `apps.txt` solo si falta | `omarchy update` |
 | OBS Studio | Opcional | `--with-optional` | `omarchy update` |

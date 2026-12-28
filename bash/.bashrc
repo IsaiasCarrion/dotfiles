@@ -293,6 +293,9 @@ gpush() {
 # ALIASES PERSONALES
 # ==============================================================================
 
+# Alias para VS Code sync (rscode <-> ~/rsync)
+alias rscode='rsync -av --delete "$@"'
+
 alias rm='rm -i'
 alias cp='cp -i'
 alias mv='mv -i'
@@ -335,6 +338,11 @@ if [[ -r "$HOME/.bashrc.local" ]]; then
 fi
 
 # Added by LM Studio CLI (lms)
-export PATH="$PATH:/home/xizzy/.lmstudio/bin"
+if [[ -d "$HOME/.lmstudio/bin" ]]; then
+    case ":$PATH:" in
+        *":$HOME/.lmstudio/bin:"*) ;;
+        *) export PATH="$PATH:$HOME/.lmstudio/bin" ;;
+    esac
+fi
 # End of LM Studio CLI section
 

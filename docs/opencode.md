@@ -5,11 +5,11 @@ El repositorio versiona solo la primera; la segunda es preferencia local de cada
 
 ## Instalación
 
-En Omarchy, OpenCode se usa tal como lo provee **mise** (declarado en
-`/etc/mise/conf.d/omarchy-tools.toml`); no instales el paquete pacman encima
-porque duplicaría el binario. En Arch puro el paquete oficial `opencode` de los
-repositorios sigue siendo válido. El instalador del repo omite pacman cuando
-mise ya provee la herramienta.
+En Omarchy 4.6+, OpenCode viene como paquete pacman; versiones anteriores lo
+proveían mediante **mise** (`/etc/mise/conf.d/omarchy-tools.toml`). No instales
+dos copias encima. En Arch puro y CachyOS el paquete oficial `opencode` de los
+repositorios es válido; el instalador del repo omite pacman cuando mise ya
+provee la herramienta.
 
 ```bash
 opencode --version     # opencode v2.x

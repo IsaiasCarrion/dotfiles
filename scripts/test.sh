@@ -10,6 +10,10 @@
 # idempotence, Hyprland keybinding overrides, and the Ghostty
 # personal-preferences script.
 
+# Single-quoted grep/script arguments below intentionally contain literal $.
+# shellcheck disable=SC2016
+
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-test.XXXXXX")"
@@ -237,6 +241,24 @@ else
     bad ".stowrc does not use --no-folding."
 fi
 
+if grep -q '^--target=\$HOME$' "$REPO_ROOT/.stowrc"; then
+    ok ".stowrc targets \$HOME."
+else
+    bad ".stowrc does not set --target=\$HOME."
+fi
+
+home_hits="$(grep -RInE --exclude=test.sh --exclude=verify.sh \
+    '/(home|Users)/[A-Za-z0-9._-]+' \
+    "$REPO_ROOT/bash" "$REPO_ROOT/bash-arch" "$REPO_ROOT/git" \
+    "$REPO_ROOT/git-delta" "$REPO_ROOT/opencode" "$REPO_ROOT/hypr" \
+    "$REPO_ROOT/zsh" "$REPO_ROOT/scripts" 2>/dev/null || true)"
+if [[ -z "$home_hits" ]]; then
+    ok "no hardcoded home directories in Stow packages or scripts."
+else
+    bad "hardcoded home directory found in packages or scripts."
+    printf '%s\n' "$home_hits" >&2
+fi
+
 if grep -RInE --exclude=test.sh '^[^#]*stow[[:space:]].*--adopt' \
     "$REPO_ROOT/scripts" "$REPO_ROOT/bootstrap.sh" >/dev/null 2>&1; then
     bad "a script uses stow --adopt."
@@ -247,6 +269,13 @@ fi
 assert_no_path "$REPO_ROOT/ghostty" "no ghostty Stow package."
 assert_file "$REPO_ROOT/assets/ghostty/personal.conf" "personal Ghostty fragment exists."
 assert_file "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "personal Hyprland bindings file exists."
+
+if grep -qx 'zed' "$REPO_ROOT/packages/optional.txt" &&
+    ! grep -qx 'zed' "$REPO_ROOT/packages/apps.txt"; then
+    ok "Zed is classified as an optional package."
+else
+    bad "Zed must be optional (packages/optional.txt, not packages/apps.txt)."
+fi
 
 if grep -qE '^o\.rebind\("SUPER \+ F".*mode = "maximized"' \
         "$REPO_ROOT/hypr/.config/hypr/bindings.lua" &&
@@ -271,9 +300,9 @@ else
     ok "the personal Ghostty fragment has no theme/color keys."
 fi
 
-if grep -RInE --exclude=test.sh 'dnf|COPR|Fedora|CachyOS|DMS|niri' \
+if grep -RInE --exclude=test.sh 'dnf|COPR|Fedora|DMS|niri' \
     "$REPO_ROOT/scripts" "$REPO_ROOT/packages" "$REPO_ROOT/bootstrap.sh" >/dev/null 2>&1; then
-    bad "obsolete Fedora/CachyOS/DMS reference in executable content."
+    bad "obsolete Fedora/DMS/niri reference in executable content."
 else
     ok "no obsolete distribution/desktop references in scripts or packages."
 fi
@@ -325,8 +354,13 @@ if have stow; then
     assert_link_to "$dep_home/.gitconfig" "$REPO_ROOT/git/.gitconfig" "temporary ~/.gitconfig links to the repo."
     assert_link_to "$dep_home/.config/opencode/opencode.jsonc" \
         "$REPO_ROOT/opencode/.config/opencode/opencode.jsonc" "temporary OpenCode config is linked."
-    assert_link_to "$dep_home/.config/hypr/bindings.lua" \
-        "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "temporary Hyprland bindings are linked."
+    if is_omarchy; then
+        assert_link_to "$dep_home/.config/hypr/bindings.lua" \
+            "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "temporary Hyprland bindings are linked."
+    else
+        assert_no_path "$dep_home/.config/hypr/bindings.lua" \
+            "Omarchy-specific Hyprland bindings are not deployed on a non-Omarchy system."
+    fi
     assert_link_to "$dep_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" "temporary ~/.zshrc links to the repo."
     assert_link_to "$dep_home/.zshenv" "$REPO_ROOT/zsh/.zshenv" "temporary ~/.zshenv links to the repo."
     assert_no_path "$dep_home/.config/ghostty/config" "Ghostty config is not deployed."
@@ -340,8 +374,70 @@ if have stow; then
         bad "second deployment was not idempotent."
         sed 's/^/    /' "$TMPROOT/deploy2.log" >&2
     fi
+
+    if (cd -- "$REPO_ROOT" && stow -D -t "$dep_home" git) >"$TMPROOT/remove-git.log" 2>&1; then
+        ok "removing one package (git) succeeds in the temporary HOME."
+    else
+        bad "removing package git failed in the temporary HOME."
+        sed 's/^/    /' "$TMPROOT/remove-git.log" >&2
+    fi
+    assert_no_path "$dep_home/.gitconfig" "removing git leaves no ~/.gitconfig link."
+    assert_link_to "$dep_home/.bashrc" "$REPO_ROOT/bash/.bashrc" \
+        "other packages remain linked after removing git."
 else
     skipped "deployment test not executed."
+fi
+
+section "Non-Omarchy (Arch/CachyOS) deployment"
+if have stow; then
+    cachy_os="$TMPROOT/os-release-cachyos"
+    cat >"$cachy_os" <<'EOF'
+NAME="CachyOS Linux"
+ID=cachyos
+ID_LIKE=arch
+PRETTY_NAME="CachyOS Linux"
+EOF
+    cachy_home="$TMPROOT/cachy-home"
+    mkdir -p "$cachy_home"
+    if DOTFILES_OS_RELEASE="$cachy_os" HOME="$cachy_home" \
+        DOTFILES_BACKUP_ROOT="$TMPROOT/backups-cachy" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/cachy-deploy.log" 2>&1; then
+        ok "deployment accepts ID=cachyos (ID_LIKE=arch)."
+    else
+        bad "deployment failed with ID=cachyos."
+        sed 's/^/    /' "$TMPROOT/cachy-deploy.log" >&2
+    fi
+    assert_link_to "$cachy_home/.bashrc" "$REPO_ROOT/bash/.bashrc" \
+        "CachyOS deployment links the common bash package."
+    assert_link_to "$cachy_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" \
+        "CachyOS deployment links the common zsh package."
+    assert_no_path "$cachy_home/.config/hypr/bindings.lua" \
+        "CachyOS deployment skips the Omarchy-specific hypr package."
+
+    cachy_omarchy_home="$TMPROOT/cachy-omarchy-home"
+    mkdir -p "$cachy_omarchy_home"
+    if DOTFILES_OS_RELEASE="$cachy_os" HOME="$cachy_omarchy_home" \
+        DOTFILES_BACKUP_ROOT="$TMPROOT/backups-cachy-omarchy" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes --with-omarchy \
+        >"$TMPROOT/cachy-omarchy.log" 2>&1; then
+        ok "--with-omarchy is accepted on a non-Omarchy system."
+    else
+        bad "--with-omarchy failed on a non-Omarchy system."
+        sed 's/^/    /' "$TMPROOT/cachy-omarchy.log" >&2
+    fi
+    assert_link_to "$cachy_omarchy_home/.config/hypr/bindings.lua" \
+        "$REPO_ROOT/hypr/.config/hypr/bindings.lua" \
+        "--with-omarchy links the Omarchy-specific hypr package."
+
+    if DOTFILES_OS_RELEASE="$cachy_os" "$REPO_ROOT/scripts/verify.sh" --repo \
+        >"$TMPROOT/cachy-verify.log" 2>&1; then
+        ok "verify.sh --repo passes with ID=cachyos."
+    else
+        bad "verify.sh --repo failed with ID=cachyos."
+        sed 's/^/    /' "$TMPROOT/cachy-verify.log" >&2
+    fi
+else
+    skipped "non-Omarchy deployment tests not executed (stow missing)."
 fi
 
 section "Zsh runtime in a temporary HOME"
@@ -477,6 +573,37 @@ if have stow; then
     assert_no_path "$TMPROOT/backups-dry" "dry-run created no backup directory."
 else
     skipped "dry-run test not executed."
+fi
+
+section "Relocation and .stowrc target"
+if have stow; then
+    alt_repo="$TMPROOT/otra-ruta/dotfiles"
+    mkdir -p "$alt_repo"
+    tar -C "$REPO_ROOT" --exclude=.git -cf - . | tar -C "$alt_repo" -xf -
+    alt_home="$TMPROOT/alt-home"
+    mkdir -p "$alt_home"
+
+    if HOME="$alt_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-alt" \
+        "$alt_repo/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/alt-deploy.log" 2>&1; then
+        ok "deploy-dotfiles.sh works from a repository outside ~/dotfiles."
+    else
+        bad "deploy-dotfiles.sh failed from a relocated repository."
+        sed 's/^/    /' "$TMPROOT/alt-deploy.log" >&2
+    fi
+    assert_link_to "$alt_home/.bashrc" "$alt_repo/bash/.bashrc" \
+        "relocated deployment links to the relocated repository."
+
+    rc_home="$TMPROOT/stowrc-home"
+    mkdir -p "$rc_home"
+    if rc_out="$(cd -- "$alt_repo" && HOME="$rc_home" stow -n -v git 2>&1)" &&
+        grep -q '^LINK: \.gitconfig' <<<"$rc_out"; then
+        ok ".stowrc targets HOME when stow runs manually from another location."
+    else
+        bad ".stowrc --target=\$HOME did not work from a relocated repository."
+        printf '%s\n' "$rc_out" >&2
+    fi
+else
+    skipped "relocation test not executed (stow missing)."
 fi
 
 section "Ghostty personal preferences"

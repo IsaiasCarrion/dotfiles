@@ -10,4 +10,5 @@ stow
 curl
 jq
 7zip
+unzip
 zsh

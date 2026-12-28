@@ -4,6 +4,9 @@
 # Omarchy already provides base-devel, ffmpeg, Docker and the GStreamer stack;
 # they are not repeated here.
 
+# Optional application (not required by any deployed configuration).
+zed
+
 # Development toolchains.
 go
 rust

@@ -23,9 +23,8 @@ neovim
 tree
 python
 git-delta
+github-cli
 
-# uv is provided by Omarchy through mise; listed here for plain Arch only.
+# On Omarchy 4.6+, uv and gh are pacman packages; older Omarchy releases
+# provided them through mise and the installer skips them automatically.
 uv
-
-# NOTE: gh (GitHub CLI) is provided by Omarchy through mise, not pacman.
-# Installing github-cli here would duplicate it. Check with: command -v gh

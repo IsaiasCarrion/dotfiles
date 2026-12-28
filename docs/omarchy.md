@@ -42,7 +42,8 @@ personalizar, usá `~/.config/` y las rutas de usuario que Omarchy documenta.
 | `git` | `~/.gitconfig`, `~/.gitignore_global` | Complementos sobre el Git de Omarchy; identidad local |
 | `git-delta` | `~/.config/git/delta.gitconfig` | Pager opcional; solo si `delta` existe |
 | `opencode` | `~/.config/opencode/*.jsonc`, `AGENTS.md` | Configuración global V2 que se fusiona sobre la de Omarchy |
-| `hypr` | `~/.config/hypr/bindings.lua` | Solo overrides personales de keybindings; no reemplaza los defaults |
+| `hypr` | `~/.config/hypr/bindings.lua` | Solo overrides personales de keybindings; no reemplaza los defaults. Solo se despliega en Omarchy (o con `--with-omarchy`) |
+| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | Shell alternativa independiente de Omarchy; no cambia la shell de login |
 
 ## Qué NO administra
 

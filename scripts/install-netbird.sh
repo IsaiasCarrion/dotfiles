@@ -5,7 +5,9 @@
 # The script checks for paru or yay and never installs an AUR helper on its own.
 # No login or setup key is handled: joining a network is left to the user.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+export DRY_RUN ASSUME_YES
 
 usage() {
     cat <<'EOF'

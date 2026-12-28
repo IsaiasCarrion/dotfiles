@@ -4,7 +4,9 @@
 
 set -Eeuo pipefail
 
+# shellcheck disable=SC2034 # consumed by the scripts that source this library
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck disable=SC2034
 BACKUP_ROOT="${DOTFILES_BACKUP_ROOT:-$HOME/.dotfiles-backup}"
 DRY_RUN="${DRY_RUN:-0}"
 ASSUME_YES="${ASSUME_YES:-0}"
@@ -65,9 +67,10 @@ confirm() {
 timestamp() { date +%Y%m%d-%H%M%S; }
 
 os_release_field() {
-    local field="$1"
-    [[ -r /etc/os-release ]] || return 1
-    ( set +u; . /etc/os-release; printf '%s' "${!field:-}" )
+    local field="$1" file="${DOTFILES_OS_RELEASE:-/etc/os-release}"
+    [[ -r "$file" ]] || return 1
+    # shellcheck disable=SC1090 # $file is an os-release path passed by callers
+    ( set +u; . "$file"; printf '%s' "${!field:-}" )
 }
 
 # Accept Omarchy and any Arch-compatible distribution.

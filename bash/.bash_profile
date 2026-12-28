@@ -9,6 +9,11 @@ if [[ -r "$HOME/.bashrc" ]]; then
 fi
 
 # Added by LM Studio CLI (lms)
-export PATH="$PATH:/home/xizzy/.lmstudio/bin"
+if [[ -d "$HOME/.lmstudio/bin" ]]; then
+    case ":$PATH:" in
+        *":$HOME/.lmstudio/bin:"*) ;;
+        *) export PATH="$PATH:$HOME/.lmstudio/bin" ;;
+    esac
+fi
 # End of LM Studio CLI section
 

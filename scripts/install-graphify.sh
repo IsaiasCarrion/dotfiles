@@ -5,6 +5,7 @@
 # wires it into one project. It never edits the global AGENTS.md: Graphify's
 # OpenCode integration writes project instructions, so it is opt-in per project.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 GRAPHIFY_VERSION="0.9.103"

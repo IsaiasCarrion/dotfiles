@@ -3,6 +3,8 @@
 Objetivo: recuperar el entorno de trabajo desde una instalación limpia de
 Omarchy usando este repositorio, sin duplicar lo que Omarchy ya administra.
 
+Para Arch Linux o CachyOS sin Omarchy usá [portabilidad.md](portabilidad.md).
+
 ## 0. Antes de borrar el sistema
 
 Guardá fuera del equipo o en una partición aparte:
@@ -13,9 +15,11 @@ Guardá fuera del equipo o en una partición aparte:
 - `~/.config/opencode/service.json` (secreto local, nunca versionado).
 - Vaults de Obsidian y cualquier archivo de `~/.dotfiles-backup/` que quieras
   conservar.
-- Si el repositorio remoto todavía tiene el historial pendiente de limpieza, no
-  lo publiques ni lo clones como si estuviera limpio. Ver la sección de
-  seguridad de `AUDIT.md`.
+- El historial publicado ya fue limpiado: la clave de API de OpenWeatherMap
+  histórica fue revocada y reemplazada por `REDACTED_OPENWEATHERMAP_API_KEY`.
+  Si tenés un clon anterior a esa reescritura, volvé a clonar el repositorio o
+  sincronizalo con la historia nueva (ver la sección de seguridad de
+  `README.md`).
 
 No es necesario respaldar Hyprland, el shell de Omarchy, los temas ni la
 configuración de Ghostty/Starship: Omarchy los regenera.
@@ -66,8 +70,8 @@ Opciones útiles:
 
 ```bash
 ./bootstrap.sh --yes              # sin preguntas de respaldo
-./bootstrap.sh --with-optional    # Go, Rust, Podman, OBS
-./bootstrap.sh --no-apps          # no instala Ghostty/Zed/OpenCode/Obsidian
+./bootstrap.sh --with-optional    # Zed, Go, Rust, Podman, OBS
+./bootstrap.sh --no-apps          # no instala Ghostty/OpenCode/Obsidian
 ./bootstrap.sh --no-deploy        # solo paquetes
 ./bootstrap.sh --no-verify        # sin verificación final
 ```
@@ -137,7 +141,7 @@ solo usa `o.rebind`, no `hl.bind`, para no duplicar los defaults.
 ## 8. Módulos opcionales
 
 ```bash
-./scripts/install-packages.sh --with-optional   # Podman, Go, Rust, OBS
+./scripts/install-packages.sh --with-optional   # Zed, Podman, Go, Rust, OBS
 ./scripts/install-netbird.sh                    # NetBird desde AUR (yay/paru)
 ./scripts/install-addy-skills.sh                # skills de OpenCode
 ./scripts/install-graphify.sh                   # Graphify

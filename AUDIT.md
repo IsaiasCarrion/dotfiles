@@ -1,4 +1,6 @@
 > **Snapshot histórico:** este documento refleja el estado anterior a la incorporación del paquete Zsh. Las versiones, conteos y hallazgos pueden haber cambiado. Para el estado actual usá `README.md`, `docs/inventory.md` y `./scripts/verify.sh --repo`.
+>
+> **Actualización 2026-12-28:** el escaneo posterior detectó una clave de API de OpenWeatherMap en un `weather.py` histórico (commit `3ec0fb0fbf`) que el escaneo de este documento no cubrió. Fue revocada y retirada del historial reescrito y publicado el mismo día, reemplazándola por `REDACTED_OPENWEATHERMAP_API_KEY`; ver la sección de seguridad de `README.md`.
 
 # Auditoría y estado final — Omarchy 4.5
 

@@ -9,6 +9,7 @@
 # Omarchy owns the desktop (Hyprland, shell, terminals, theme, Starship, Bash
 # defaults) and this repository deliberately does not touch it.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 usage() {
@@ -18,9 +19,10 @@ Usage: ./bootstrap.sh [options]
 Options:
   --dry-run        Show every action without changing the system.
   --yes, -y        Assume yes for backups.
-  --with-optional  Install packages/optional.txt (Go, Rust, Podman, OBS).
+  --with-optional  Install packages/optional.txt (Zed, Go, Rust, Podman, OBS).
+  --with-omarchy   Deploy the Omarchy-specific `hypr` package on a non-Omarchy system.
   --no-packages    Skip package installation.
-  --no-apps        Do not install packages/apps.txt (Ghostty, Zed, OpenCode, Obsidian).
+  --no-apps        Do not install packages/apps.txt (Ghostty, OpenCode, Obsidian).
   --no-deploy      Skip the Stow deployment.
   --no-verify      Skip the final verification.
   -h, --help       Show this help.
@@ -37,6 +39,7 @@ EOF
 DRY_RUN=0
 ASSUME_YES=0
 WITH_OPTIONAL=0
+WITH_OMARCHY=0
 DO_PACKAGES=1
 DO_APPS=1
 DO_DEPLOY=1
@@ -47,6 +50,7 @@ while (($#)); do
         --dry-run) DRY_RUN=1 ;;
         --yes|-y) ASSUME_YES=1 ;;
         --with-optional) WITH_OPTIONAL=1 ;;
+        --with-omarchy) WITH_OMARCHY=1 ;;
         --no-packages) DO_PACKAGES=0 ;;
         --no-apps) DO_APPS=0 ;;
         --no-deploy) DO_DEPLOY=0 ;;
@@ -86,6 +90,7 @@ step_deploy() {
     local -a args=()
     if (( DRY_RUN )); then args+=(--dry-run); fi
     if (( ASSUME_YES )); then args+=(--yes); fi
+    if (( WITH_OMARCHY )); then args+=(--with-omarchy); fi
     "$REPO_ROOT/scripts/deploy-dotfiles.sh" "${args[@]}"
 }
 

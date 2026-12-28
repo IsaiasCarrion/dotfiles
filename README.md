@@ -1,15 +1,18 @@
 # dotfiles — Omarchy + Hyprland + Ghostty + Zed + OpenCode + Zsh
 
-Configuración personal para **Omarchy 4.6.1** (Arch Linux + Hyprland)
-administrada con [GNU Stow](https://www.gnu.org/software/stow/). Cada carpeta de
-primer nivel es un **paquete** que reproduce su ruta bajo `$HOME`; Stow crea los
-enlaces simbólicos. No hay framework ni instalador opaco: Bash, Zsh, pacman y
-Stow.
+Configuración personal para **Omarchy 4.6.1** (Arch Linux + Hyprland),
+**Arch Linux** y **CachyOS**, administrada con
+[GNU Stow](https://www.gnu.org/software/stow/). Cada carpeta de primer nivel es
+un **paquete** que reproduce su ruta bajo `$HOME`; Stow crea los enlaces
+simbólicos. No hay framework ni instalador opaco: Bash, Zsh, pacman y Stow.
 
 Omarchy ya administra el escritorio, Hyprland, los temas, Bash, Starship, Git
 base y la configuración base de Ghostty/OpenCode. Este repositorio **no duplica**
 esas capas: solo agrega preferencias personales, un paquete Zsh autónomo y las
-herramientas que no vienen en la imagen.
+herramientas que no vienen en la imagen. En **Arch Linux o CachyOS sin Omarchy**
+los paquetes comunes funcionan igual y el paquete `hypr` (específico de Omarchy)
+se omite automáticamente. Detalle y diferencias:
+[docs/portabilidad.md](docs/portabilidad.md).
 
 > **Regla de oro:** Stow se ejecuta desde la raíz del repositorio. `bootstrap.sh`
 > resuelve esa ruta solo, así que podés invocarlo desde cualquier directorio.
@@ -31,13 +34,12 @@ paquete `zsh` sin activarlo. No toca Ghostty, Starship ni el escritorio.
 
 ### Requisitos
 
-- Omarchy o una distribución Arch compatible (`/etc/os-release` con
-  `ID=omarchy` o `ID_LIKE=arch`).
+- Omarchy, Arch Linux, CachyOS o una distribución Arch compatible
+  (`/etc/os-release` con `ID=omarchy`, `ID=cachyos` o `ID_LIKE=arch`).
 - `sudo` para instalar paquetes.
 - Conexión a Internet para los repositorios oficiales.
 - No se requiere AUR para la instalación normal. El único módulo AUR es NetBird,
-  que es opcional y detecta `paru`/`yay` sin instalarlos (`yay` ya viene en
-  Omarchy).
+  que es opcional y detecta `paru`/`yay` sin instalarlos.
 
 ## Estructura
 
@@ -59,8 +61,8 @@ dotfiles/
 ├── packages/
 │   ├── base.txt                     # stow y utilidades del bootstrap
 │   ├── common.txt                   # CLI usado por las configuraciones
-│   ├── apps.txt                     # Ghostty, Zed, OpenCode, Obsidian
-│   └── optional.txt                 # Go, Rust, Podman, OBS (--with-optional)
+│   ├── apps.txt                     # Ghostty, OpenCode, Obsidian
+│   └── optional.txt                 # Zed, Go, Rust, Podman, OBS (--with-optional)
 ├── bash/.bashrc                     # -> ~/.bashrc (carga el rc de Omarchy)
 ├── bash/.bash_profile               # -> ~/.bash_profile
 ├── bash-arch/.config/bash/pacman.sh # -> ~/.config/bash/pacman.sh
@@ -86,9 +88,10 @@ dotfiles/
 │   ├── opencode.md                  # configuración V2 y convivencia
 │   ├── applications.md              # Zed, Obsidian y apps opcionales
 │   ├── post-install.md              # post-instalación y módulos opcionales
+│   ├── portabilidad.md              # Arch/CachyOS/Omarchy, dependencias y límites
 │   └── reinstall.md                 # recuperar el entorno desde cero
 ├── AUDIT.md                         # auditoría y decisiones
-├── .stowrc                          # --no-folding
+├── .stowrc                          # --no-folding + --target=$HOME
 └── .gitignore                       # secretos, respaldos y archivos locales
 ```
 
@@ -96,12 +99,12 @@ dotfiles/
 
 | Paquete | Qué aporta | Alcance | Requiere |
 |---|---|---|---|
-| `bash` | `.bashrc` que carga Omarchy + preferencias/funciones propias | Omarchy/Arch | bash |
-| `bash-arch` | `pkgs`, `pkgrm`, `pacup`, `pkgclean` para pacman | Arch/Omarchy | pacman, fzf |
-| `git` | Complementos de Git y `.gitignore_global` | Portable | git |
-| `git-delta` | delta como pager de Git | Opcional | git-delta |
-| `opencode` | Configuración global V2, DCP y reglas | Omarchy/Arch | opencode |
-| `hypr` | Solo `bindings.lua`: overrides personales de teclas | Omarchy 4.6 | Hyprland |
+| `bash` | `.bashrc` que carga Omarchy (si existe) + preferencias/funciones propias | Arch/CachyOS/Omarchy | bash |
+| `bash-arch` | `pkgs`, `pkgrm`, `pacup`, `pkgclean` para pacman | Arch/CachyOS/Omarchy | pacman, fzf (opcional) |
+| `git` | Complementos de Git y `.gitignore_global` | Portable | git (`gh` opcional) |
+| `git-delta` | delta como pager de Git | Opcional | `delta` (paquete `git-delta`) |
+| `opencode` | Configuración global V2, DCP y reglas | Arch/CachyOS/Omarchy | opencode |
+| `hypr` | Solo `bindings.lua`: overrides personales de teclas | **Solo Omarchy** (`--with-omarchy` para forzarlo) | Hyprland con config Lua de Omarchy |
 | `zsh` | `.zshenv`, `.zprofile`, `.zshrc` y módulos en `~/.config/zsh` | Portable | zsh (opcional: starship, zoxide, fzf, mise, bat) |
 
 No hay paquetes Stow de **Ghostty**, **Starship** ni del escritorio:
@@ -122,9 +125,10 @@ No hay paquetes Stow de **Ghostty**, **Starship** ni del escritorio:
 |---|---|
 | `--dry-run` | Muestra comandos y conflictos; no modifica nada |
 | `--yes`, `-y` | No pregunta antes de mover archivos |
-| `--with-optional` | Instala `packages/optional.txt` |
+| `--with-optional` | Instala `packages/optional.txt` (Zed, Go, Rust, Podman, OBS) |
+| `--with-omarchy` | Despliega `hypr` aunque el sistema no sea Omarchy |
 | `--no-packages` | No toca pacman |
-| `--no-apps` | No instala `packages/apps.txt` |
+| `--no-apps` | No instala `packages/apps.txt` (Ghostty, OpenCode, Obsidian) |
 | `--no-deploy` | No ejecuta Stow |
 | `--no-verify` | No ejecuta las verificaciones finales |
 | `--help` | Ayuda |
@@ -149,19 +153,20 @@ Los pasos también se pueden ejecutar sueltos:
 
 ### Qué instala
 
-- **Base** (`packages/base.txt`): `stow`, `curl`, `jq`, `7zip`. El resto del
-  bootstrap lo provee Omarchy.
+- **Base** (`packages/base.txt`): `stow`, `curl`, `jq`, `7zip`, `unzip`, `zsh`.
+  El resto del sistema base lo provee la distribución.
 - **CLI** (`packages/common.txt`): `bash-completion`, `ripgrep`, `fzf`, `fd`,
-  `bat`, `eza`, `zoxide`, `starship`, `tmux`, `neovim`, `tree`, `python`, `uv`,
-  `git-delta`. Omarchy ya trae la mayoría; el instalador omite lo presente.
-- **Aplicaciones** (`packages/apps.txt`): `ghostty`, `zed`, `opencode`, `obsidian`.
-- **Opcionales** (`packages/optional.txt`): `go`, `rust`, `podman`, `obs-studio`.
+  `bat`, `eza`, `zoxide`, `starship`, `tmux`, `neovim`, `tree`, `python`,
+  `git-delta`, `github-cli`, `uv`. El instalador omite lo que ya esté presente.
+- **Aplicaciones** (`packages/apps.txt`): `ghostty`, `opencode`, `obsidian`.
+- **Opcionales** (`packages/optional.txt`): `zed`, `go`, `rust`, `podman`,
+  `obs-studio`. Zed no es una dependencia de ninguna configuración desplegada:
+  si falta, `verify.sh` lo informa pero no falla.
 
-`gh` (GitHub CLI) **no** está en el manifiesto: Omarchy lo provee mediante mise.
-Instalar `github-cli` lo duplicaría. Por la misma razón, en Omarchy el instalador
-omite `opencode` y `uv` cuando ya figuran en
-`/etc/mise/conf.d/omarchy-tools.toml`; los manifiestos los conservan para
-instalaciones de Arch puro.
+Si una versión de Omarchy provee `gh`, `opencode` o `uv` mediante mise, el
+instalador lo detecta y omite el paquete pacman para no duplicarlo; en Arch
+puro o CachyOS los instala desde los repositorios oficiales. Los paquetes
+exclusivos de CachyOS no se usan.
 
 No se instala nada del escritorio. Docker ya viene con Omarchy; el repo no lo
 reinstala ni lo habilita. Podman queda como opción.
@@ -292,26 +297,39 @@ Detalle: [docs/ghostty.md](docs/ghostty.md).
 
 ## Stow: uso manual
 
-Primero simulá y después aplicá. En este equipo los paquetes ya están
-desplegados; la simulación debe salir limpia:
+Primero simulá y después aplicá. En este equipo los paquetes `bash`,
+`bash-arch`, `git`, `opencode`, `zsh` y `hypr` están desplegados; `git-delta`
+queda fuera porque `delta` no está instalado. La simulación debe salir limpia
+cuando todo está al día:
 
 ```bash
 cd ~/dotfiles
-stow -n -v -t "$HOME" bash bash-arch git opencode hypr zsh   # simulación
-stow -v    -t "$HOME" bash bash-arch git opencode hypr zsh   # aplicar si hace falta
-command -v delta && stow -v -t "$HOME" git-delta         # opcional
+# Arch/CachyOS/Omarchy (común)
+stow -n -v bash bash-arch git opencode zsh
+stow -v    bash bash-arch git opencode zsh
+
+# Solo en Omarchy (o con --with-omarchy si usás su config de Hyprland)
+stow -n -v hypr
+stow -v    hypr
+
+# Opcional, solo si delta está instalado
+command -v delta && stow -v git-delta
 ```
+
+`.stowrc` fija `--no-folding` y `--target=$HOME`, por lo que `stow` puede
+ejecutarse desde cualquier ubicación del repositorio sin escribir en el
+directorio padre del clon.
 
 Rehacer enlaces después de agregar o renombrar archivos dentro de un paquete:
 
 ```bash
-stow -R -v -t "$HOME" hypr
+stow -R -v hypr
 ```
 
 Retirar un paquete (borra solo los enlaces, nunca los archivos del repo):
 
 ```bash
-stow -D -v -t "$HOME" git-delta
+stow -D -v git-delta
 ```
 
 Verificar:
@@ -331,6 +349,7 @@ ls -l ~/.bashrc ~/.bash_profile ~/.gitconfig ~/.config/hypr/bindings.lua
 5. `.stowrc` usa `--no-folding`: enlaza archivos sueltos, no directorios enteros.
    Sin esa opción, `~/.config/git` sería un enlace al repo y todo lo que escriba
    Git terminaría versionado.
+6. `--target=$HOME` evita depender de que el repositorio esté en `~/dotfiles`.
 
 Guía completa: [docs/stow.md](docs/stow.md).
 
@@ -369,7 +388,7 @@ Detalles: [docs/opencode.md](docs/opencode.md).
 | Aplicación | Integración | Instalación | Actualización |
 |---|---|---|---|
 | Ghostty | Omarchy (tema/config) | `apps.txt` solo si falta | `omarchy update` |
-| Zed | Editor | `apps.txt` (pacman) | `omarchy update` |
+| Zed | Editor (opcional) | `optional.txt` (`--with-optional`) | `omarchy update` |
 | OpenCode | Agente/CLI | `apps.txt` (pacman o mise) | `omarchy update` |
 | Obsidian | Notas | `apps.txt` solo si falta | `omarchy update` |
 | Podman | Opcional | `--with-optional` | `omarchy update` |
@@ -461,7 +480,7 @@ Volver atrás:
 
 ```bash
 cd ~/dotfiles
-stow -D -v -t "$HOME" bash bash-arch git opencode hypr
+stow -D -v -t "$HOME" bash bash-arch git opencode zsh hypr
 command -v delta && stow -D -v -t "$HOME" git-delta
 
 for backup in "$HOME"/.dotfiles-backup/*/; do
@@ -499,10 +518,15 @@ procedimiento no borra archivos ajenos al manifiesto y no usa
   Stow temporal para las pruebas y AUR para NetBird, ambos explícitos).
 - No se agrega al usuario al grupo `docker` (equivale a root).
 - No se aplica endurecimiento del sistema ni se modifican PAM, sysctl o repositorios.
-- **Historial:** se detectaron credenciales SSH en commits antiguos. La limpieza
-  local está preparada y **pendiente de autorización**; no se debe publicar ni
-  anunciar el repo como limpio hasta reescribir el historial y rotar esas claves.
-  Los detalles operativos no se versionan para no ampliar la exposición.
+- **Historial:** las claves SSH privadas de commits antiguos fueron retiradas
+  con una reescritura previa (ver `AUDIT.md`). El escaneo del 2026-12-28
+  detectó además una clave de API de OpenWeatherMap en un `weather.py` histórico
+  (commit `3ec0fb0fbf`); fue revocada y retirada del historial reescrito y
+  publicado el mismo día, reemplazándola por `REDACTED_OPENWEATHERMAP_API_KEY`.
+  Los blobs de caché de VS Code que coinciden con el patrón `AKIA` son URLs
+  prefirmadas de GitHub, no credenciales propias. `verify.sh` revisa secretos
+  sin imprimir valores. Clones anteriores a la reescritura deben volver a
+  clonarse o sincronizarse con la nueva historia.
 
 Inventario de paquetes, plugins y estado local: [docs/inventory.md](docs/inventory.md).
 

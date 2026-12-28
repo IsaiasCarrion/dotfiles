@@ -1,13 +1,16 @@
 # GNU Stow: estado, despliegue y vuelta atrás
 
-Cada carpeta de primer nivel es un paquete Stow que reproduce su ruta bajo
-`$HOME`. `.stowrc` contiene `--no-folding`, así que Stow enlaza **archivos
-individuales** y no directorios completos (si enlazara `~/.config/git` entero,
-todo lo que escriba Git terminaría dentro del repo).
+Solo los paquetes Stow listados abajo reproducen su ruta bajo `$HOME`. Los
+demás directorios del repo (`docs/`, `packages/`, `scripts/`, `assets/`,
+`ai-rag/`) no son paquetes Stow. `.stowrc` contiene `--no-folding` y
+`--target=$HOME`: Stow enlaza **archivos individuales**, no directorios
+completos, y apunta a `$HOME` aunque el repositorio esté clonado en otra ruta
+(si enlazara `~/.config/git` entero, todo lo que escriba Git terminaría dentro
+del repo).
 
 ## Estado actual (Omarchy 4.6.1)
 
-GNU Stow 2.4.1 está instalado. Los paquetes desplegados son:
+GNU Stow 2.4.1 está instalado. El estado real de este `$HOME` es:
 
 | Paquete | Destino | Estado |
 |---|---|---|
@@ -15,8 +18,8 @@ GNU Stow 2.4.1 está instalado. Los paquetes desplegados son:
 | `bash-arch` | `~/.config/bash/pacman.sh` | desplegado |
 | `git` | `~/.gitconfig`, `~/.gitignore_global` | desplegado |
 | `opencode` | `~/.config/opencode/opencode.jsonc`, `AGENTS.md`, `dcp.jsonc`, plantilla | desplegado |
-| `hypr` | `~/.config/hypr/bindings.lua` | desplegado |
-| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | desplegado si se autorizó; nunca cambia la shell de login |
+| `hypr` | `~/.config/hypr/bindings.lua` | desplegado (solo Omarchy; en Arch/CachyOS se omite salvo `--with-omarchy`) |
+| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | desplegado; `deploy-dotfiles.sh` lo enlaza y nunca cambia la shell de login |
 | `git-delta` | `~/.config/git/delta.gitconfig` | no desplegado: falta el binario `delta` |
 
 `hypr` solo aporta el archivo de overrides personales. No contiene
@@ -28,12 +31,18 @@ Omarchy. Ghostty, Starship y el escritorio siguen siendo de Omarchy.
 ```bash
 cd ~/dotfiles
 
-# Simulación sin escribir nada
-stow -n -v -t "$HOME" bash bash-arch git opencode hypr zsh
+# Simulación sin escribir nada (común a Arch/CachyOS/Omarchy)
+stow -n -v bash bash-arch git opencode zsh
+
+# Solo en Omarchy (o con --with-omarchy si usás su config de Hyprland)
+stow -n -v hypr
 
 # Incluir delta solo si está instalado
-command -v delta && stow -n -v -t "$HOME" git-delta
+command -v delta && stow -n -v git-delta
 ```
+
+`--target=$HOME` ya está en `.stowrc`; `-t "$HOME"` explícito es equivalente e
+inofensivo.
 
 `stow -n` muestra `LINK:` para lo que crearía y falla si hay un archivo real en
 el destino. No crea enlaces ni mueve archivos.
@@ -51,8 +60,9 @@ o manualmente, después de resolver conflictos:
 
 ```bash
 cd ~/dotfiles
-stow -v -t "$HOME" bash bash-arch git opencode hypr zsh
-command -v delta && stow -v -t "$HOME" git-delta
+stow -v bash bash-arch git opencode zsh
+stow -v hypr                 # solo Omarchy, o --with-omarchy explícito
+command -v delta && stow -v git-delta
 ```
 
 Reglas:
@@ -104,7 +114,7 @@ comentarios y líneas informativas como `enlace: ...`.
 
 ```bash
 cd ~/dotfiles
-stow -D -v -t "$HOME" bash bash-arch git opencode hypr
+stow -D -v -t "$HOME" bash bash-arch git opencode zsh hypr
 command -v delta && stow -D -v -t "$HOME" git-delta
 
 for backup in "$HOME"/.dotfiles-backup/*/; do

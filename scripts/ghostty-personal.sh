@@ -8,7 +8,9 @@
 #
 # It is NOT run by bootstrap.sh. Run it later, after the Stow deployment.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+export DRY_RUN ASSUME_YES
 
 START_MARK='# >>> dotfiles: preferencias personales (no tocar el tema de Omarchy) >>>'
 END_MARK='# <<< dotfiles: preferencias personales <<<'

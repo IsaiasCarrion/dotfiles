@@ -5,6 +5,10 @@
 # --repo:  verifies only the repository (no HOME links, no installed apps).
 # It never modifies files.
 
+# Tildes in messages and $ in grep patterns are intentionally literal.
+# shellcheck disable=SC2088,SC2016
+
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 usage() {
@@ -46,7 +50,10 @@ repo_packages() {
 }
 
 deployed_packages() {
-    local -a packages=(bash bash-arch git opencode hypr zsh)
+    local -a packages=(bash bash-arch git opencode zsh)
+    if is_omarchy || [[ -L "$HOME/.config/hypr/bindings.lua" ]]; then
+        packages+=(hypr)
+    fi
     if have delta; then
         packages+=(git-delta)
     fi
@@ -171,7 +178,7 @@ check_stow_structure() {
         fi
         while IFS= read -r -d '' file; do
             case "$file" in
-                *.pre-stow|*.orig|*.bak|*.local|*.pem|*.key|*service.json|*auth.json|*.env|*/.env)
+                *.pre-stow|*.orig|*.bak|*.local|*.pem|*.key|*service.json|*auth.json|*.env)
                     fail "File that must not be committed: ${file#"$REPO_ROOT"/}"
                     ;;
             esac
@@ -368,6 +375,21 @@ check_zsh_config() {
     done
 }
 
+check_portability() {
+    local path dir hits
+    for path in $(repo_packages) "$REPO_ROOT/scripts"; do
+        dir="$path"
+        [[ "$dir" == /* ]] || dir="$REPO_ROOT/$dir"
+        hits="$(grep -RInE --exclude=verify.sh --exclude=test.sh \
+            '/(home|Users)/[A-Za-z0-9._-]+' "$dir" 2>/dev/null || true)"
+        if [[ -n "$hits" ]]; then
+            fail "Hardcoded home directory in ${path}:"
+            printf '%s\n' "$hits" >&2
+        fi
+    done
+    info "No hardcoded home directories in Stow packages or scripts."
+}
+
 check_mise_tools() {
     if ! is_omarchy; then
         skip "not an Omarchy system; mise-provided tools not checked."
@@ -399,7 +421,7 @@ check_starship() {
         skip "starship is not installed."
         return
     fi
-    info "Starship is provided by Omarchy; no repository config is deployed."
+    info "Starship is installed; no repository config is deployed."
     if [[ -f "$HOME/.config/starship.toml" ]]; then
         info "~/.config/starship.toml exists (Omarchy-managed or local)."
     else
@@ -439,6 +461,21 @@ check_apps() {
             info "application available on PATH: $pkg"
         else
             fail "Required application is not installed: $pkg"
+        fi
+    done
+
+    # Optional packages (for example Zed) never make verification fail.
+    local -a optional=()
+    mapfile -t optional < <(manifest_packages "$REPO_ROOT/packages/optional.txt")
+    for pkg in "${optional[@]}"; do
+        if pkg_installed "$pkg"; then
+            info "optional package installed: $pkg (pacman)"
+        elif omarchy_mise_tool "$pkg" && have "$pkg"; then
+            info "optional package provided by Omarchy via mise: $pkg"
+        elif have "$pkg"; then
+            info "optional package available on PATH: $pkg"
+        else
+            info "optional package not installed: $pkg"
         fi
     done
 
@@ -543,6 +580,33 @@ check_secrets() {
         else
             info "No AWS access-key pattern found in Git history."
         fi
+
+        # OpenWeatherMap-style API keys and bare 32-hex keys in weather
+        # scripts. Report locations only; never print the matching value.
+        local api_pattern api_files weather_files api_history
+        api_pattern="OPENWEATHERMAP_API_KEY[[:space:]]*=[[:space:]]*[\"'][0-9A-Fa-f]{32}|appid=[0-9A-Fa-f]{32}"
+        api_files="$(git -C "$REPO_ROOT" grep --untracked -lEI "$api_pattern" -- . 2>/dev/null || true)"
+        weather_files="$(git -C "$REPO_ROOT" grep --untracked -lEI \
+            '[0-9A-Fa-f]{32}' -- '*weather*' 2>/dev/null || true)"
+        if [[ -n "$weather_files" ]]; then
+            api_files="${api_files:+$api_files$'\n'}$weather_files"
+        fi
+        if [[ -n "$api_files" ]]; then
+            fail "Possible API key in the working tree (values not printed):"
+            printf '%s\n' "$api_files" | sort -u >&2
+        fi
+        api_history="$(
+            git -C "$REPO_ROOT" rev-list --all 2>/dev/null | while IFS= read -r commit; do
+                git -C "$REPO_ROOT" grep -l -E "$api_pattern" "$commit" 2>/dev/null || true
+                git -C "$REPO_ROOT" grep -l -E '[0-9A-Fa-f]{32}' "$commit" -- '*weather*' 2>/dev/null || true
+            done | sort -u | head -n 20
+        )"
+        if [[ -n "$api_history" ]]; then
+            warn "Historical blobs match API-key patterns; review before publishing (values not printed):"
+            printf '%s\n' "$api_history" | sed 's/^/    /' >&2
+        else
+            info "No API-key pattern found in Git history."
+        fi
     fi
 }
 
@@ -597,7 +661,12 @@ check_links() {
     check_link "$HOME/.config/opencode/AGENTS.md" "$REPO_ROOT/opencode/.config/opencode/AGENTS.md"
     check_link "$HOME/.config/opencode/dcp.jsonc" "$REPO_ROOT/opencode/.config/opencode/dcp.jsonc"
     check_link "$HOME/.config/opencode/opencode.omniroute.example.jsonc" "$REPO_ROOT/opencode/.config/opencode/opencode.omniroute.example.jsonc"
-    check_link "$HOME/.config/hypr/bindings.lua" "$REPO_ROOT/hypr/.config/hypr/bindings.lua"
+
+    if is_omarchy || [[ -L "$HOME/.config/hypr/bindings.lua" ]]; then
+        check_link "$HOME/.config/hypr/bindings.lua" "$REPO_ROOT/hypr/.config/hypr/bindings.lua"
+    else
+        info "hypr package is Omarchy-specific and not deployed; skipping its link check."
+    fi
 
     if [[ -L "$HOME/.zshrc" ]]; then
         check_link "$HOME/.zshenv" "$REPO_ROOT/zsh/.zshenv"
@@ -624,6 +693,7 @@ main() {
     check_stow_simulation
     check_shell_config
     check_zsh_config
+    check_portability
     check_git
     check_secrets
     check_opencode

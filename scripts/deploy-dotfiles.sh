@@ -12,28 +12,37 @@
 #   * `hypr` only supplies the personal bindings.lua override, not Omarchy's
 #     Hyprland base files.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+export DRY_RUN ASSUME_YES
 
 usage() {
     cat <<'EOF'
 Usage: scripts/deploy-dotfiles.sh [options]
 
 Options:
-  --dry-run   Show the conflicts and the Stow simulation; change nothing.
-  --yes, -y   Do not ask before moving conflicting files to the backup folder.
-  -h, --help  Show this help.
+  --dry-run        Show the conflicts and the Stow simulation; change nothing.
+  --yes, -y        Do not ask before moving conflicting files to the backup folder.
+  --with-omarchy   Also deploy the Omarchy-specific `hypr` package on a
+                   non-Omarchy system (useful for CachyOS + Omarchy configs).
+  -h, --help       Show this help.
 
-Packages deployed: bash, bash-arch, git, opencode, hypr, zsh and, when `delta`
-exists, git-delta. Ghostty, Starship, the Hyprland base and the Omarchy
-desktop are not managed here; `hypr` only adds personal keybinding overrides.
+Packages deployed: bash, bash-arch, git, opencode, zsh and, when `delta`
+exists, git-delta. The Omarchy-specific `hypr` package (personal keybinding
+overrides, loaded only by Omarchy's Hyprland Lua config) is deployed on Omarchy
+or with --with-omarchy. Ghostty, Starship, the Hyprland base and the Omarchy
+desktop are not managed here.
 The zsh package only adds configuration files; it never changes the login shell.
 EOF
 }
+
+WITH_OMARCHY=0
 
 while (($#)); do
     case "$1" in
         --dry-run) DRY_RUN=1 ;;
         --yes|-y) ASSUME_YES=1 ;;
+        --with-omarchy) WITH_OMARCHY=1 ;;
         -h|--help) usage; exit 0 ;;
         *) die "Unknown option: $1" ;;
     esac
@@ -49,12 +58,15 @@ main() {
         fi
     fi
 
-    local -a packages=(bash bash-arch git opencode hypr zsh)
+    local -a packages=(bash bash-arch git opencode zsh)
     local pkg
 
-    for pkg in "${packages[@]}"; do
-        [[ -d "$REPO_ROOT/$pkg" ]] || die "Missing Stow package directory: $pkg"
-    done
+    # hypr only contains overrides loaded by Omarchy's Hyprland Lua config.
+    if is_omarchy || (( WITH_OMARCHY )); then
+        packages+=(hypr)
+    else
+        info "hypr is Omarchy-specific; skipping (use --with-omarchy to include it)."
+    fi
 
     # delta is optional: Git would fail as a pager if the package were linked
     # without the binary.
@@ -63,6 +75,10 @@ main() {
     else
         info "delta is not installed; skipping the optional git-delta package."
     fi
+
+    for pkg in "${packages[@]}"; do
+        [[ -d "$REPO_ROOT/$pkg" ]] || die "Missing Stow package directory: $pkg"
+    done
 
     local -a conflicts=()
     local file rel target resolved expected

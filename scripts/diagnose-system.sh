@@ -6,6 +6,10 @@
 # NetBird/CIFS, Bluetooth, the login shell and the managed applications.
 # It never installs, enables or edits anything.
 
+# The a && ok || warn pattern is intentional in this read-only report.
+# shellcheck disable=SC2015
+
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 usage() {
@@ -240,9 +244,14 @@ main() {
     fi
 
     section "Aplicaciones administradas"
-    for p in ghostty zed opencode obsidian; do
+    for p in ghostty opencode obsidian; do
         pkg_installed "$p" && ok "$p installed." || warnc "$p is not installed."
     done
+    if pkg_installed zed; then
+        ok "zed installed (optional)."
+    else
+        note "zed is not installed (optional: ./scripts/install-packages.sh --with-optional)."
+    fi
     if have opencode; then
         note "OpenCode: $(opencode --version 2>/dev/null | head -n1 || true)"
     fi

@@ -13,7 +13,9 @@
 # Idempotent: installed packages are skipped. Nothing is upgraded implicitly;
 # if the sync database is stale, run `sudo pacman -Syu` and retry.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+export DRY_RUN ASSUME_YES
 
 usage() {
     cat <<'EOF'
@@ -22,8 +24,9 @@ Usage: scripts/install-packages.sh [options]
 Options:
   --dry-run        Print the commands without changing the system.
   --yes, -y        Do not ask for confirmation.
-  --with-optional  Also install packages from packages/optional.txt.
-  --no-apps        Skip packages/apps.txt (Ghostty, Zed, OpenCode, Obsidian).
+  --with-optional  Also install packages from packages/optional.txt
+                   (Zed, Go, Rust, Podman, OBS Studio).
+  --no-apps        Skip packages/apps.txt (Ghostty, OpenCode, Obsidian).
   -h, --help       Show this help.
 EOF
 }

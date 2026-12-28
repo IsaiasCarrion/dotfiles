@@ -57,9 +57,12 @@ overrides en los puntos que Omarchy documenta para ello.
 | `bash-arch` | `~/.config/bash/pacman.sh` | desplegado |
 | `git` | `~/.gitconfig`, `~/.gitignore_global` | desplegado |
 | `opencode` | `~/.config/opencode/{opencode.jsonc,dcp.jsonc,AGENTS.md,opencode.omniroute.example.jsonc}` | desplegado |
-| `hypr` | `~/.config/hypr/bindings.lua` (solo overrides personales) | desplegado |
+| `hypr` | `~/.config/hypr/bindings.lua` (solo overrides personales) | desplegado; específico de Omarchy (`--with-omarchy` fuera de Omarchy) |
 | `git-delta` | `~/.config/git/delta.gitconfig` | opcional, no desplegado (falta `delta`) |
-| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | nuevo, independiente de Omarchy |
+| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | desplegado; independiente de Omarchy y sin cambiar la shell de login |
+
+Compatibilidad Arch/CachyOS/Omarchy, clasificación y pasos desde cero:
+[portabilidad.md](portabilidad.md).
 
 `hypr` no contiene `hyprland.lua`, `input.lua`, `looknfeel.lua`, `monitors.lua`
 ni los defaults de Omarchy. Solo el archivo de overrides que Omarchy carga
@@ -71,12 +74,12 @@ después de sus bindings.
 
 Los manifiestos cubren lo necesario:
 
-- `packages/base.txt`: `stow`, `curl`, `jq`, `7zip`.
+- `packages/base.txt`: `stow`, `curl`, `jq`, `7zip`, `unzip`, `zsh`.
 - `packages/common.txt`: herramientas de terminal y utilidades (`ripgrep`,
   `fzf`, `fd`, `bat`, `eza`, `zoxide`, `starship`, `tmux`, `neovim`, `tree`,
-  `python`, `uv`, `git-delta`).
-- `packages/apps.txt`: `ghostty`, `zed`, `opencode`, `obsidian`.
-- `packages/optional.txt`: `go`, `rust`, `podman`, `obs-studio`.
+  `python`, `uv`, `git-delta`, `github-cli`).
+- `packages/apps.txt`: `ghostty`, `opencode`, `obsidian`.
+- `packages/optional.txt`: `zed`, `go`, `rust`, `podman`, `obs-studio`.
 
 El instalador omite los paquetes que Omarchy ya provee y las herramientas de
 mise (`gh`, `opencode`, `uv`, `node`), para no crear copias en pacman.

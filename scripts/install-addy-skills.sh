@@ -9,6 +9,7 @@
 #
 # Pinned commit: keep it in sync with docs/opencode.md.
 
+# shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 ADDY_REPO="https://github.com/addyosmani/agent-skills.git"
