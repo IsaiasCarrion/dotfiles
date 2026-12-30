@@ -1,31 +1,34 @@
 #!/usr/bin/env bash
-# scripts/ghostty-personal.sh — apply personal Ghostty preferences on Omarchy.
+# scripts/ghostty-personal.sh — aplica preferencias personales a un archivo
+# local de Ghostty (por defecto ~/.config/ghostty/config).
 #
-# Omarchy owns ~/.config/ghostty/config and generates the theme from
-# ~/.local/state/omarchy/current/theme/ghostty.conf. This script never replaces
-# that file: it appends (or refreshes) one marked block with personal,
-# non-theme preferences. Colors and theme keys are rejected.
+# La configuración canónica y versionada es .config/ghostty/config.ghostty y se
+# despliega como enlace con Stow. Este script auxiliar no la reemplaza: agrega o
+# actualiza un bloque marcado con preferencias sin claves de tema ni color en un
+# archivo local que no sea un enlace al repositorio.
 #
-# It is NOT run by bootstrap.sh. Run it later, after the Stow deployment.
+# No lo ejecuta bootstrap.sh. Rechaza claves de tema/color y nunca maneja temas
+# generados por otras herramientas.
 
 # shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 export DRY_RUN ASSUME_YES
 
-START_MARK='# >>> dotfiles: preferencias personales (no tocar el tema de Omarchy) >>>'
+START_MARK='# >>> dotfiles: preferencias personales >>>'
 END_MARK='# <<< dotfiles: preferencias personales <<<'
 
 usage() {
     cat <<'EOF'
-Usage: scripts/ghostty-personal.sh [options]
+Uso: scripts/ghostty-personal.sh [opciones]
 
-Options:
-  --dry-run   Show the resulting diff; change nothing.
-  --yes, -y   Do not ask before editing ~/.config/ghostty/config.
-  --remove    Remove the personal block and restore the Omarchy config.
-  -h, --help  Show this help.
+Opciones:
+  --dry-run   Mostrar el diff resultante sin modificar nada.
+  --yes, -y   No preguntar antes de editar el archivo de Ghostty.
+  --remove    Quitar el bloque de preferencias personales.
+  -h, --help  Mostrar esta ayuda.
 
-The theme is always Omarchy's: ~/.local/state/omarchy/current/theme/ghostty.conf
+Por defecto edita ~/.config/ghostty/config. Para usar otro archivo local,
+definí GHOSTTY_CONFIG=/ruta/al/archivo.
 EOF
 }
 
@@ -37,25 +40,28 @@ while (($#)); do
         --yes|-y) ASSUME_YES=1 ;;
         --remove) REMOVE=1 ;;
         -h|--help) usage; exit 0 ;;
-        *) die "Unknown option: $1" ;;
+        *) die "Opción desconocida: $1" ;;
     esac
     shift
 done
 
-FRAGMENT="$REPO_ROOT/assets/ghostty/personal.conf"
+FRAGMENT="$REPO_ROOT/.config/ghostty/personal.conf"
 CONFIG="${GHOSTTY_CONFIG:-$HOME/.config/ghostty/config}"
 TMPFILE=""
 
-# Keys that belong to the theme. Refuse to manage them here.
-FORBIDDEN_RE='^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme|background-opacity|background-blur-radius|unfocused-split-fill|unfocused-split-opacity)[[:space:]]*='
+# Claves reservadas al tema: este script se niega a administrarlas.
+FORBIDDEN_RE='^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme|background-opacity|background-blur|background-blur-radius|unfocused-split-fill|unfocused-split-opacity)[[:space:]]*='
 
 main() {
-    [[ -f "$CONFIG" ]] || die "Missing $CONFIG. Omarchy should provide it; run: omarchy refresh config ghostty/config"
+    [[ -f "$CONFIG" ]] || die "Falta $CONFIG. Creá el archivo local o definí GHOSTTY_CONFIG."
+    if [[ -L "$CONFIG" ]]; then
+        die "$CONFIG es un enlace simbólico; este script solo edita archivos locales."
+    fi
 
     if (( ! REMOVE )); then
-        [[ -r "$FRAGMENT" ]] || die "Missing preferences fragment: $FRAGMENT"
+        [[ -r "$FRAGMENT" ]] || die "Falta el fragmento de preferencias: $FRAGMENT"
         if grep -Eq "$FORBIDDEN_RE" "$FRAGMENT"; then
-            die "The personal fragment contains theme/color keys. Fix it before applying."
+            die "El fragmento personal contiene claves de tema o color. Corregilo antes de aplicar."
         fi
     fi
 
@@ -77,7 +83,7 @@ main() {
     fi
 
     if [[ "$desired" == "$current" ]]; then
-        info "Ghostty already has the current personal preferences; nothing to do."
+        info "Ghostty ya tiene las preferencias personales actuales; no hay nada que hacer."
         return 0
     fi
 
@@ -86,36 +92,42 @@ main() {
     printf '%s\n' "$desired" >"$TMPFILE"
 
     if (( DRY_RUN )); then
-        printf '[dry-run] diff -u %q %q\n' "$CONFIG" "$TMPFILE"
+        printf '[simulación] diff -u %q %q\n' "$CONFIG" "$TMPFILE"
         diff -u --label "$CONFIG" --label "$CONFIG (propuesto)" "$CONFIG" "$TMPFILE" || true
         return 0
     fi
 
-    confirm "Update $CONFIG with the personal Ghostty preferences?" || die "Aborted; nothing was changed."
+    confirm "¿Actualizar $CONFIG con las preferencias personales de Ghostty?" || die "Cancelado; no se modificó nada."
 
     local stamp backup_dir
     stamp="$(timestamp)"
     backup_dir="$BACKUP_ROOT/ghostty-${stamp}"
     [[ -e "$backup_dir" ]] && backup_dir="$BACKUP_ROOT/ghostty-${stamp}-$$"
 
-    mkdir -p -- "$backup_dir"
+    ( umask 077; mkdir -p -- "$backup_dir" ) || die "No se pudo crear el backup: $backup_dir"
+    chmod 700 "$backup_dir"
     cp -a -- "$CONFIG" "$backup_dir/config"
     printf '%s -> %s\n' "$CONFIG" "$backup_dir/config" >"$backup_dir/manifest.txt"
+    (
+        cd -- "$backup_dir" || exit 1
+        sha256sum config >manifest.sha256
+        sha256sum -c manifest.sha256 >/dev/null
+    ) || die "No se pudo verificar el backup: $backup_dir"
     ln -sfn -- "$backup_dir" "$BACKUP_ROOT/ghostty-LATEST"
 
     cat -- "$TMPFILE" >"$CONFIG"
 
     if have ghostty; then
-        if ghostty +validate-config >/dev/null 2>&1; then
-            info "Ghostty config is valid."
+        if ghostty +validate-config --config-file="$CONFIG" >/dev/null 2>&1; then
+            info "Configuración de Ghostty válida."
         else
-            warn "Ghostty rejected the result; restoring the backup."
+            warn "Ghostty rechazó el resultado; restaurando el backup."
             cp -a -- "$backup_dir/config" "$CONFIG"
-            die "Restored $CONFIG from $backup_dir/config."
+            die "Se restauró $CONFIG desde $backup_dir/config."
         fi
     fi
 
-    info "Applied personal preferences; theme is still Omarchy's."
+    info "Preferencias personales aplicadas."
     info "Backup: $backup_dir"
 }
 

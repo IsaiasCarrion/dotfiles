@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# scripts/test.sh — offline repository tests.
+# scripts/test.sh — pruebas offline del repositorio.
 #
-# Safe by design: it never deploys into the real $HOME. Every deployment test
-# uses a throwaway HOME under mktemp. It may download GNU Stow into that temp
-# directory when stow is not installed, so the real system is left untouched.
-#
-# Checks: Bash syntax, ShellCheck (if present), JSONC, package manifests,
-# Stow structure and simulation, real/backup/dry-run deployment in temp HOMEs,
-# idempotence, Hyprland keybinding overrides, and the Ghostty
-# personal-preferences script.
+# Seguro por diseño: nunca despliega en el $HOME real. Cada prueba de despliegue
+# usa un HOME temporal bajo mktemp. Si stow no está instalado, puede descargarlo
+# en ese directorio temporal, sin tocar el sistema real.
 
-# Single-quoted grep/script arguments below intentionally contain literal $.
+# Las comillas simples en patrones grep/script contienen $ literal a propósito.
 # shellcheck disable=SC2016
 
 # shellcheck disable=SC1091
@@ -25,8 +20,8 @@ FAIL=0
 SKIP=0
 
 ok()   { PASS=$((PASS + 1)); printf '  [ok]   %s\n' "$*"; }
-bad()  { FAIL=$((FAIL + 1)); printf '  [fail] %s\n' "$*"; }
-skipped() { SKIP=$((SKIP + 1)); printf '  [skip] %s\n' "$*"; }
+bad()  { FAIL=$((FAIL + 1)); printf '  [fallo] %s\n' "$*"; }
+skipped() { SKIP=$((SKIP + 1)); printf '  [omitido] %s\n' "$*"; }
 
 assert_file() {
     if [[ -f "$1" ]]; then ok "$2"; else bad "$2"; fi
@@ -104,73 +99,73 @@ PY
 
 ensure_stow() {
     if have stow; then
-        ok "stow is available: $(stow --version | head -n1)"
+        ok "stow disponible: $(stow --version | head -n1)"
         return 0
     fi
 
     local archive="$TMPROOT/stow.tar.gz" dir prefix
     if ! curl -fsSL --max-time 60 https://ftp.gnu.org/gnu/stow/stow-latest.tar.gz -o "$archive"; then
-        skipped "stow is not installed and could not be downloaded."
+        skipped "stow no está instalado y no se pudo descargar."
         return 1
     fi
     if ! tar -xzf "$archive" -C "$TMPROOT"; then
-        skipped "could not extract GNU Stow."
+        skipped "No se pudo extraer GNU Stow."
         return 1
     fi
     dir="$(find "$TMPROOT" -mindepth 1 -maxdepth 1 -type d -name 'stow-*' | head -n1)"
     prefix="$TMPROOT/stow-prefix"
     if [[ -z "$dir" || ! -x "$dir/configure" ]] || ! have make || ! have perl; then
-        skipped "GNU Stow needs configure, make and perl to run from a temporary prefix."
+        skipped "GNU Stow necesita configure, make y perl para instalarse en un prefijo temporal."
         return 1
     fi
     if ! (cd -- "$dir" && ./configure --prefix="$prefix" >/dev/null 2>&1 && make install >/dev/null 2>&1); then
-        skipped "could not build GNU Stow in the temporary directory."
+        skipped "No se pudo compilar GNU Stow en el directorio temporal."
         return 1
     fi
     export PATH="$prefix/bin:$PATH"
-    ok "using temporary GNU Stow: $(stow --version | head -n1)"
+    ok "Usando GNU Stow temporal: $(stow --version | head -n1)"
 }
 
-section "Bash syntax"
+section "Sintaxis Bash"
 while IFS= read -r file; do
     if bash -n "$file"; then
-        ok "syntax: ${file#"$REPO_ROOT"/}"
+        ok "sintaxis: ${file#"$REPO_ROOT"/}"
     else
-        bad "syntax: ${file#"$REPO_ROOT"/}"
+        bad "sintaxis: ${file#"$REPO_ROOT"/}"
     fi
 done < <(
-    printf '%s\n' "$REPO_ROOT/bootstrap.sh"
+    printf '%s\n' "$REPO_ROOT/bootstrap.sh" "$REPO_ROOT/install"
     find "$REPO_ROOT/scripts" -maxdepth 1 -name '*.sh' -type f | sort
-    printf '%s\n' "$REPO_ROOT/bash/.bashrc" "$REPO_ROOT/bash/.bash_profile" \
-        "$REPO_ROOT/bash-arch/.config/bash/pacman.sh"
+    printf '%s\n' "$REPO_ROOT/home/.bashrc" "$REPO_ROOT/home/.bash_profile" \
+        "$REPO_ROOT/.config/bash/pacman.sh"
 )
 
-section "Zsh syntax"
+section "Sintaxis Zsh"
 if have zsh; then
     while IFS= read -r -d '' file; do
         if zsh -n "$file"; then
-            ok "syntax: ${file#"$REPO_ROOT"/}"
+            ok "sintaxis: ${file#"$REPO_ROOT"/}"
         else
-            bad "syntax: ${file#"$REPO_ROOT"/}"
+            bad "sintaxis: ${file#"$REPO_ROOT"/}"
         fi
-    done < <(find "$REPO_ROOT/zsh" -type f -print0)
+    done < <(find "$REPO_ROOT/.config/zsh" -type f -print0)
 else
-    skipped "zsh is not installed; zsh package syntax not validated."
+    skipped "zsh no está instalado; no se validó la sintaxis del paquete zsh."
 fi
 
 section "ShellCheck"
 if have shellcheck; then
-    if shellcheck -x "$REPO_ROOT/bootstrap.sh" "$REPO_ROOT"/scripts/*.sh; then
-        ok "shellcheck passed."
+    if shellcheck -x "$REPO_ROOT/bootstrap.sh" "$REPO_ROOT/install" "$REPO_ROOT"/scripts/*.sh; then
+        ok "ShellCheck pasó."
     else
-        bad "shellcheck reported problems."
+        bad "ShellCheck informó problemas."
     fi
 else
-    skipped "shellcheck is not installed (not added as a dependency)."
+    skipped "shellcheck no está instalado (no se agrega como dependencia)."
 fi
 
 section "JSONC"
-for file in "$REPO_ROOT"/opencode/.config/opencode/*.jsonc; do
+for file in "$REPO_ROOT"/.config/opencode/*.jsonc "$REPO_ROOT"/.config/opencode/examples/*.jsonc; do
     if jsonc_valid "$file"; then
         ok "JSONC: ${file#"$REPO_ROOT"/}"
     else
@@ -178,217 +173,322 @@ for file in "$REPO_ROOT"/opencode/.config/opencode/*.jsonc; do
     fi
 done
 
-section "Package manifests"
+section "Manifiestos de paquetes"
 declare -A seen=()
 duplicates=0
 for manifest in "$REPO_ROOT"/packages/*.txt; do
     while IFS= read -r pkg; do
         [[ -n "$pkg" ]] || continue
         if [[ -n "${seen[$pkg]:-}" ]]; then
-            bad "duplicate package '$pkg' in ${manifest##*/} and ${seen[$pkg]}"
+            bad "paquete duplicado '$pkg' en ${manifest##*/} y ${seen[$pkg]}"
             duplicates=$((duplicates + 1))
         else
             seen[$pkg]="$manifest"
         fi
-        [[ "$pkg" =~ ^[a-z0-9@._+-]+$ ]] || bad "suspicious package name: $pkg"
+        [[ "$pkg" =~ ^[a-z0-9@._+-]+$ ]] || bad "nombre de paquete sospechoso: $pkg"
     done < <(manifest_packages "$manifest")
 done
-(( duplicates == 0 )) && ok "no duplicate package names across manifests."
+(( duplicates == 0 )) && ok "sin nombres de paquete duplicados entre manifiestos."
 
 if have pacman; then
     missing=0
     for pkg in "${!seen[@]}"; do
         if ! pkg_available "$pkg"; then
-            bad "package not available in official repositories: $pkg"
+            bad "paquete no disponible en los repositorios oficiales: $pkg"
             missing=$((missing + 1))
         fi
     done
-    (( missing == 0 )) && ok "all manifest packages exist in the official repositories."
+    (( missing == 0 )) && ok "todos los paquetes de los manifiestos existen en los repositorios oficiales."
 else
-    skipped "pacman is not available; package availability not checked."
+    skipped "pacman no está disponible; no se comprobó la disponibilidad de paquetes."
 fi
 
-section "Omarchy mise-provided tools"
-if is_omarchy && [[ -r "$OMARCHY_MISE_CONFIG" ]]; then
-    for tool in gh opencode uv; do
-        if omarchy_mise_tool "$tool"; then
-            ok "Omarchy declares '$tool' through mise."
-        elif have "$tool"; then
-            ok "Omarchy no longer declares '$tool' through mise; available at $(command -v "$tool")."
-        else
-            bad "'$tool' is neither declared by Omarchy's mise config nor on PATH."
-        fi
-    done
-    if plan="$("$REPO_ROOT/scripts/install-packages.sh" --dry-run 2>&1)"; then
-        if grep -Eq 'Installing [0-9]+ required package\(s\):.*\b(opencode|uv|gh|node)\b' <<<"$plan"; then
-            bad "the installer would duplicate a mise-provided tool via pacman."
-            printf '%s\n' "$plan" | sed 's/^/    /' >&2
-        else
-            ok "the installer does not duplicate mise-provided tools."
-        fi
-    else
-        bad "install-packages.sh --dry-run failed."
-        printf '%s\n' "$plan" | sed 's/^/    /' >&2
-    fi
-else
-    skipped "Omarchy/mise configuration not found; mise checks not executed."
-fi
-
-section "Repository invariants"
+section "Invariantes del repositorio"
 if grep -q '^--no-folding$' "$REPO_ROOT/.stowrc"; then
-    ok ".stowrc uses --no-folding."
+    ok ".stowrc usa --no-folding."
 else
-    bad ".stowrc does not use --no-folding."
+    bad ".stowrc no usa --no-folding."
 fi
 
 if grep -q '^--target=\$HOME$' "$REPO_ROOT/.stowrc"; then
-    ok ".stowrc targets \$HOME."
+    ok ".stowrc apunta a \$HOME para el paquete home."
 else
-    bad ".stowrc does not set --target=\$HOME."
+    bad ".stowrc no fija --target=\$HOME."
 fi
 
 home_hits="$(grep -RInE --exclude=test.sh --exclude=verify.sh \
     '/(home|Users)/[A-Za-z0-9._-]+' \
-    "$REPO_ROOT/bash" "$REPO_ROOT/bash-arch" "$REPO_ROOT/git" \
-    "$REPO_ROOT/git-delta" "$REPO_ROOT/opencode" "$REPO_ROOT/hypr" \
-    "$REPO_ROOT/zsh" "$REPO_ROOT/scripts" 2>/dev/null || true)"
+    "$REPO_ROOT/home" "$REPO_ROOT/.config" "$REPO_ROOT/scripts" 2>/dev/null || true)"
 if [[ -z "$home_hits" ]]; then
-    ok "no hardcoded home directories in Stow packages or scripts."
+    ok "sin directorios home fijos en paquetes Stow ni scripts."
 else
-    bad "hardcoded home directory found in packages or scripts."
+    bad "se encontró un directorio home fijo en paquetes o scripts."
     printf '%s\n' "$home_hits" >&2
 fi
 
 if grep -RInE --exclude=test.sh '^[^#]*stow[[:space:]].*--adopt' \
     "$REPO_ROOT/scripts" "$REPO_ROOT/bootstrap.sh" >/dev/null 2>&1; then
-    bad "a script uses stow --adopt."
+    bad "un script usa stow --adopt."
 else
-    ok "no script uses stow --adopt."
+    ok "ningún script usa stow --adopt."
 fi
 
-assert_no_path "$REPO_ROOT/ghostty" "no ghostty Stow package."
-assert_file "$REPO_ROOT/assets/ghostty/personal.conf" "personal Ghostty fragment exists."
-assert_file "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "personal Hyprland bindings file exists."
+legacy_pattern="om""archy|D""MS|dux""labs|--with-om""archy|is_om""archy"
+if grep -RInEi --exclude-dir=.git -- "$legacy_pattern" "$REPO_ROOT" >/dev/null 2>&1; then
+    bad "quedan referencias heredadas en el repositorio."
+else
+    ok "sin referencias heredadas en el repositorio."
+fi
+
+assert_no_path "$REPO_ROOT/ghostty" "no existe un paquete ghostty/."
+assert_file "$REPO_ROOT/.config/ghostty/config.ghostty" "existe la configuración canónica de Ghostty."
+assert_file "$REPO_ROOT/.config/starship.toml" "existe la configuración canónica de Starship."
+assert_file "$REPO_ROOT/.config/ghostty/personal.conf" "existe el fragmento personal de Ghostty."
+assert_file "$REPO_ROOT/.config/hypr/bindings.lua" "existe el archivo personal de bindings de Hyprland."
+assert_file "$REPO_ROOT/.agents/skills/documentacion-tecnica-es/SKILL.md" "existe el skill de documentación técnica en español."
+
+if head -n1 "$REPO_ROOT/.agents/skills/documentacion-tecnica-es/SKILL.md" | grep -qx -- '---' &&
+    grep -q '^name: documentacion-tecnica-es$' "$REPO_ROOT/.agents/skills/documentacion-tecnica-es/SKILL.md" &&
+    grep -q '^description:' "$REPO_ROOT/.agents/skills/documentacion-tecnica-es/SKILL.md"; then
+    ok "el skill de documentación tiene frontmatter name/description."
+else
+    bad "el skill de documentación no tiene el frontmatter esperado."
+fi
 
 if grep -qx 'zed' "$REPO_ROOT/packages/optional.txt" &&
     ! grep -qx 'zed' "$REPO_ROOT/packages/apps.txt"; then
-    ok "Zed is classified as an optional package."
+    ok "Zed está clasificado como paquete opcional."
 else
-    bad "Zed must be optional (packages/optional.txt, not packages/apps.txt)."
+    bad "Zed debe ser opcional (packages/optional.txt, no packages/apps.txt)."
 fi
 
 if grep -qE '^o\.rebind\("SUPER \+ F".*mode = "maximized"' \
-        "$REPO_ROOT/hypr/.config/hypr/bindings.lua" &&
+        "$REPO_ROOT/.config/hypr/bindings.lua" &&
     grep -qE '^o\.rebind\("SUPER \+ ALT \+ F".*mode = "fullscreen"' \
-        "$REPO_ROOT/hypr/.config/hypr/bindings.lua"; then
-    ok "Super+F is full width and Super+Alt+F is fullscreen."
+        "$REPO_ROOT/.config/hypr/bindings.lua"; then
+    ok "Super+F es ancho completo y Super+Alt+F es pantalla completa."
 else
-    bad "Hyprland keybinding override is incomplete or reversed."
+    bad "los overrides de Hyprland están incompletos o invertidos."
 fi
 
 if grep -qE '^[[:space:]]*hl\.bind\("SUPER( \+ ALT)? \+ F"' \
-        "$REPO_ROOT/hypr/.config/hypr/bindings.lua"; then
-    bad "Hyprland override uses hl.bind and may duplicate a default binding."
+        "$REPO_ROOT/.config/hypr/bindings.lua"; then
+    bad "el override de Hyprland usa hl.bind y puede duplicar un binding por defecto."
 else
-    ok "Hyprland override uses rebind, not raw bind."
+    ok "el override de Hyprland usa rebind, no bind directo."
 fi
 
 if grep -Eq '^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme)[[:space:]]*=' \
-    "$REPO_ROOT/assets/ghostty/personal.conf"; then
-    bad "the personal Ghostty fragment defines theme/color keys."
+    "$REPO_ROOT/.config/ghostty/personal.conf"; then
+    bad "el fragmento personal de Ghostty define claves de tema o color."
 else
-    ok "the personal Ghostty fragment has no theme/color keys."
+    ok "el fragmento personal de Ghostty no tiene claves de tema ni color."
 fi
 
-if grep -RInE --exclude=test.sh 'dnf|COPR|Fedora|DMS|niri' \
-    "$REPO_ROOT/scripts" "$REPO_ROOT/packages" "$REPO_ROOT/bootstrap.sh" >/dev/null 2>&1; then
-    bad "obsolete Fedora/DMS/niri reference in executable content."
+help_out="$("$REPO_ROOT/scripts/deploy-dotfiles.sh" --help 2>&1)"
+if grep -q -- '--apply' <<<"$help_out" && grep -q -- '--with-hypr' <<<"$help_out"; then
+    ok "deploy-dotfiles.sh documenta --apply y --with-hypr."
 else
-    ok "no obsolete distribution/desktop references in scripts or packages."
+    bad "deploy-dotfiles.sh no documenta --apply y --with-hypr."
+fi
+if grep -q -- '--apply' <<<"$("$REPO_ROOT/scripts/bootstrap.sh" --help 2>&1)"; then
+    ok "bootstrap.sh documenta --apply."
+else
+    bad "bootstrap.sh no documenta --apply."
 fi
 
-section "Git and secrets"
-if git -C "$REPO_ROOT" config -f "$REPO_ROOT/git/.gitconfig" --list >/dev/null 2>&1; then
-    ok "git/.gitconfig is valid."
+assert_file "$REPO_ROOT/install" "existe el instalador integral ./install."
+if [[ -x "$REPO_ROOT/install" ]]; then
+    ok "install es ejecutable."
 else
-    bad "git/.gitconfig is invalid."
+    bad "install no es ejecutable."
 fi
-if git -C "$REPO_ROOT" config -f "$REPO_ROOT/git/.gitconfig" --get user.email >/dev/null 2>&1; then
-    bad "git/.gitconfig hardcodes user.email."
+install_help="$("$REPO_ROOT/install" --help 2>&1 || true)"
+for opt in --dry-run --with-hypr --help; do
+    if grep -q -- "$opt" <<<"$install_help"; then
+        ok "install documenta $opt."
+    else
+        bad "install no documenta $opt."
+    fi
+done
+for pkg in mise uv tmux neovim git-delta rust podman git-filter-repo zsh starship zoxide fzf git ghostty stow; do
+    if [[ -n "${seen[$pkg]:-}" ]]; then
+        ok "paquete requerido declarado: $pkg"
+    else
+        bad "paquete requerido sin declarar en packages/*.txt: $pkg"
+    fi
+done
+if grep -RInE --exclude=test.sh --exclude=verify.sh -- '(pacman|helper)[^#]*--noconfirm' \
+    "$REPO_ROOT/install" "$REPO_ROOT/scripts" 2>/dev/null |
+    grep -vE ':[0-9]+:[[:space:]]*#' >/dev/null 2>&1; then
+    bad "algún instalador usa --noconfirm."
 else
-    ok "git/.gitconfig does not hardcode identity."
+    ok "ningún instalador usa --noconfirm."
 fi
 
-section "Stow simulation"
+section "Git y secretos"
+if git -C "$REPO_ROOT" config -f "$REPO_ROOT/home/.gitconfig" --list >/dev/null 2>&1; then
+    ok "home/.gitconfig es válido."
+else
+    bad "home/.gitconfig es inválido."
+fi
+if git -C "$REPO_ROOT" config -f "$REPO_ROOT/home/.gitconfig" --get user.email >/dev/null 2>&1; then
+    bad "home/.gitconfig fija user.email."
+else
+    ok "home/.gitconfig no fija identidad."
+fi
+
+section "Simulación Stow"
 if ensure_stow; then
     sim_home="$TMPROOT/sim-home"
-    mkdir -p "$sim_home"
-    if sim_out="$(cd -- "$REPO_ROOT" && stow -n -v -t "$sim_home" bash bash-arch git git-delta opencode hypr zsh 2>&1)"; then
-        if grep -q '^LINK:' <<<"$sim_out" && ! grep -Eq 'existing target|cannot stow|conflict' <<<"$sim_out"; then
-            ok "stow --simulate links the packages in an empty HOME."
+    mkdir -p "$sim_home/.config"
+    mapfile -t ignore < <(stow_ignore_args 0)
+    if sim_out="$(cd -- "$REPO_ROOT" && stow -n -v -t "$sim_home" home 2>&1 &&
+        stow -n -v "${ignore[@]}" -t "$sim_home/.config" .config 2>&1)"; then
+        if grep -q '^LINK:' <<<"$sim_out" &&
+            ! grep -Eq 'existing target|cannot stow|conflict' <<<"$sim_out" &&
+            ! grep -q 'hypr/bindings.lua' <<<"$sim_out" &&
+            ! grep -q 'git/delta.gitconfig' <<<"$sim_out"; then
+            ok "stow --simulate enlaza home y .config sin hypr ni delta en un HOME vacío."
         else
-            bad "stow --simulate output was unexpected."
+            bad "la salida de stow --simulate no fue la esperada."
             printf '%s\n' "$sim_out" >&2
         fi
     else
-        bad "stow --simulate failed."
+        bad "stow --simulate falló."
         printf '%s\n' "$sim_out" >&2
     fi
 else
-    skipped "stow simulation not executed."
+    skipped "no se ejecutó la simulación Stow."
 fi
 
-section "Deployment in a temporary HOME"
+section "Despliegue en un HOME temporal"
 if have stow; then
     dep_home="$TMPROOT/deploy-home"
     mkdir -p "$dep_home"
     if HOME="$dep_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups" \
-        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/deploy.log" 2>&1; then
-        ok "deploy-dotfiles.sh completed in a temporary HOME."
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/deploy.log" 2>&1; then
+        ok "deploy-dotfiles.sh --apply completó en un HOME temporal."
     else
-        bad "deploy-dotfiles.sh failed in a temporary HOME."
+        bad "deploy-dotfiles.sh --apply falló en un HOME temporal."
         sed 's/^/    /' "$TMPROOT/deploy.log" >&2
     fi
 
-    assert_link_to "$dep_home/.bashrc" "$REPO_ROOT/bash/.bashrc" "temporary ~/.bashrc links to the repo."
-    assert_link_to "$dep_home/.gitconfig" "$REPO_ROOT/git/.gitconfig" "temporary ~/.gitconfig links to the repo."
+    assert_link_to "$dep_home/.bashrc" "$REPO_ROOT/home/.bashrc" "~/.bashrc temporal enlaza al repositorio."
+    assert_link_to "$dep_home/.gitconfig" "$REPO_ROOT/home/.gitconfig" "~/.gitconfig temporal enlaza al repositorio."
     assert_link_to "$dep_home/.config/opencode/opencode.jsonc" \
-        "$REPO_ROOT/opencode/.config/opencode/opencode.jsonc" "temporary OpenCode config is linked."
-    if is_omarchy; then
-        assert_link_to "$dep_home/.config/hypr/bindings.lua" \
-            "$REPO_ROOT/hypr/.config/hypr/bindings.lua" "temporary Hyprland bindings are linked."
-    else
-        assert_no_path "$dep_home/.config/hypr/bindings.lua" \
-            "Omarchy-specific Hyprland bindings are not deployed on a non-Omarchy system."
+        "$REPO_ROOT/.config/opencode/opencode.jsonc" "la configuración de OpenCode está enlazada."
+    assert_link_to "$dep_home/.config/bash/pacman.sh" \
+        "$REPO_ROOT/.config/bash/pacman.sh" "pacman.sh está enlazado."
+    assert_link_to "$dep_home/.config/ghostty/config.ghostty" \
+        "$REPO_ROOT/.config/ghostty/config.ghostty" "la configuración canónica de Ghostty está enlazada."
+    assert_link_to "$dep_home/.config/ghostty/personal.conf" \
+        "$REPO_ROOT/.config/ghostty/personal.conf" "el fragmento personal de Ghostty está enlazado."
+    assert_no_path "$dep_home/.config/hypr/bindings.lua" \
+        "los bindings opcionales de Hyprland no se despliegan por defecto."
+    assert_link_to "$dep_home/.zshrc" "$REPO_ROOT/home/.zshrc" "~/.zshrc temporal enlaza al repositorio."
+    assert_link_to "$dep_home/.zshenv" "$REPO_ROOT/home/.zshenv" "~/.zshenv temporal enlaza al repositorio."
+    assert_no_path "$dep_home/.config/ghostty/config" "no se despliega un ~/.config/ghostty/config legado."
+    assert_link_to "$dep_home/.config/starship.toml" "$REPO_ROOT/.config/starship.toml" \
+        "la configuración de Starship está enlazada."
+    if ! have delta; then
+        assert_no_path "$dep_home/.config/git/delta.gitconfig" \
+            "el archivo opcional de delta no se despliega si delta no existe."
     fi
-    assert_link_to "$dep_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" "temporary ~/.zshrc links to the repo."
-    assert_link_to "$dep_home/.zshenv" "$REPO_ROOT/zsh/.zshenv" "temporary ~/.zshenv links to the repo."
-    assert_no_path "$dep_home/.config/ghostty/config" "Ghostty config is not deployed."
-    assert_no_path "$dep_home/.config/starship.toml" "Starship config is not deployed."
 
     if HOME="$dep_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups" \
-        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/deploy2.log" 2>&1 &&
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/deploy2.log" 2>&1 &&
         ! grep -q '^LINK:' "$TMPROOT/deploy2.log"; then
-        ok "second deployment is idempotent (no new links)."
+        ok "el segundo despliegue es idempotente (no crea enlaces nuevos)."
     else
-        bad "second deployment was not idempotent."
+        bad "el segundo despliegue no fue idempotente."
         sed 's/^/    /' "$TMPROOT/deploy2.log" >&2
     fi
 
-    if (cd -- "$REPO_ROOT" && stow -D -t "$dep_home" git) >"$TMPROOT/remove-git.log" 2>&1; then
-        ok "removing one package (git) succeeds in the temporary HOME."
+    if (cd -- "$REPO_ROOT" && stow -D -t "$dep_home" home) >"$TMPROOT/remove-home.log" 2>&1; then
+        ok "retirar el paquete home funciona en el HOME temporal."
     else
-        bad "removing package git failed in the temporary HOME."
-        sed 's/^/    /' "$TMPROOT/remove-git.log" >&2
+        bad "falló el retiro del paquete home en el HOME temporal."
+        sed 's/^/    /' "$TMPROOT/remove-home.log" >&2
     fi
-    assert_no_path "$dep_home/.gitconfig" "removing git leaves no ~/.gitconfig link."
-    assert_link_to "$dep_home/.bashrc" "$REPO_ROOT/bash/.bashrc" \
-        "other packages remain linked after removing git."
+    assert_no_path "$dep_home/.gitconfig" "retirar home no deja ~/.gitconfig."
+    assert_no_path "$dep_home/.bashrc" "retirar home no deja ~/.bashrc."
+    assert_link_to "$dep_home/.config/opencode/opencode.jsonc" \
+        "$REPO_ROOT/.config/opencode/opencode.jsonc" \
+        ".config sigue enlazado tras retirar home."
 else
-    skipped "deployment test not executed."
+    skipped "no se ejecutó la prueba de despliegue."
 fi
 
-section "Non-Omarchy (Arch/CachyOS) deployment"
+section "Simulación por defecto y conflictos"
+if have stow; then
+    sim_default_home="$TMPROOT/default-sim-home"
+    mkdir -p "$sim_default_home"
+    printf 'centinela-simulacion\n' >"$sim_default_home/.bashrc"
+    if HOME="$sim_default_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-default-sim" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" >"$TMPROOT/default-sim.log" 2>&1; then
+        ok "el despliegue sin --apply finaliza como simulación."
+    else
+        bad "la simulación por defecto falló."
+        sed 's/^/    /' "$TMPROOT/default-sim.log" >&2
+    fi
+    if [[ "$(cat -- "$sim_default_home/.bashrc")" == "centinela-simulacion" && ! -L "$sim_default_home/.bashrc" ]]; then
+        ok "la simulación por defecto no toca el archivo existente."
+    else
+        bad "la simulación por defecto modificó el archivo existente."
+    fi
+    assert_no_path "$TMPROOT/backups-default-sim" "la simulación por defecto no crea backups."
+
+    conf_home="$TMPROOT/conflict-home"
+    mkdir -p "$conf_home"
+    printf 'centinela-conflicto\n' >"$conf_home/.bashrc"
+    if HOME="$conf_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-conflict" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/conflict.log" 2>&1; then
+        ok "el despliegue con conflicto completó."
+    else
+        bad "el despliegue con conflicto falló."
+        sed 's/^/    /' "$TMPROOT/conflict.log" >&2
+    fi
+    assert_link_to "$conf_home/.bashrc" "$REPO_ROOT/home/.bashrc" "el ~/.bashrc en conflicto fue reemplazado por un enlace."
+    backup_file="$(find "$TMPROOT/backups-conflict" -type f -name .bashrc | head -n1)"
+    backup_dir="$(find "$TMPROOT/backups-conflict" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+    if [[ -n "$backup_file" && "$(cat -- "$backup_file")" == "centinela-conflicto" ]]; then
+        ok "el archivo en conflicto se respaldó intacto."
+    else
+        bad "el archivo en conflicto no se respaldó correctamente."
+    fi
+    if [[ -n "$backup_dir" && "$(stat -c %a -- "$backup_dir")" == "700" &&
+        -f "$backup_dir/manifest.sha256" ]]; then
+        ok "el backup de conflicto tiene permisos 700 y manifiesto SHA-256."
+    else
+        bad "el backup de conflicto no tiene permisos 700 o manifiesto SHA-256."
+    fi
+else
+    skipped "no se ejecutaron las pruebas de simulación y conflictos."
+fi
+
+section "Fuerza de --dry-run"
+if have stow; then
+    dry_home="$TMPROOT/dry-home"
+    mkdir -p "$dry_home"
+    printf 'centinela-dry\n' >"$dry_home/.bashrc"
+    if HOME="$dry_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-dry" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --dry-run >"$TMPROOT/dry.log" 2>&1; then
+        ok "--dry-run finalizó con código 0."
+    else
+        bad "--dry-run falló."
+    fi
+    if [[ "$(cat -- "$dry_home/.bashrc")" == "centinela-dry" && ! -L "$dry_home/.bashrc" ]]; then
+        ok "--dry-run no tocó el archivo existente."
+    else
+        bad "--dry-run modificó el archivo existente."
+    fi
+    assert_no_path "$TMPROOT/backups-dry" "--dry-run no creó backup."
+else
+    skipped "no se ejecutó la prueba de --dry-run."
+fi
+
+section "Arch/CachyOS y --with-hypr"
 if have stow; then
     cachy_os="$TMPROOT/os-release-cachyos"
     cat >"$cachy_os" <<'EOF'
@@ -401,271 +501,245 @@ EOF
     mkdir -p "$cachy_home"
     if DOTFILES_OS_RELEASE="$cachy_os" HOME="$cachy_home" \
         DOTFILES_BACKUP_ROOT="$TMPROOT/backups-cachy" \
-        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/cachy-deploy.log" 2>&1; then
-        ok "deployment accepts ID=cachyos (ID_LIKE=arch)."
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/cachy-deploy.log" 2>&1; then
+        ok "el despliegue acepta ID=cachyos (ID_LIKE=arch)."
     else
-        bad "deployment failed with ID=cachyos."
+        bad "el despliegue falló con ID=cachyos."
         sed 's/^/    /' "$TMPROOT/cachy-deploy.log" >&2
     fi
-    assert_link_to "$cachy_home/.bashrc" "$REPO_ROOT/bash/.bashrc" \
-        "CachyOS deployment links the common bash package."
-    assert_link_to "$cachy_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" \
-        "CachyOS deployment links the common zsh package."
+    assert_link_to "$cachy_home/.bashrc" "$REPO_ROOT/home/.bashrc" \
+        "el despliegue en CachyOS enlaza los archivos Bash."
+    assert_link_to "$cachy_home/.zshrc" "$REPO_ROOT/home/.zshrc" \
+        "el despliegue en CachyOS enlaza los archivos Zsh."
     assert_no_path "$cachy_home/.config/hypr/bindings.lua" \
-        "CachyOS deployment skips the Omarchy-specific hypr package."
+        "el despliegue en CachyOS omite hypr por defecto."
 
-    cachy_omarchy_home="$TMPROOT/cachy-omarchy-home"
-    mkdir -p "$cachy_omarchy_home"
-    if DOTFILES_OS_RELEASE="$cachy_os" HOME="$cachy_omarchy_home" \
-        DOTFILES_BACKUP_ROOT="$TMPROOT/backups-cachy-omarchy" \
-        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes --with-omarchy \
-        >"$TMPROOT/cachy-omarchy.log" 2>&1; then
-        ok "--with-omarchy is accepted on a non-Omarchy system."
+    hypr_home="$TMPROOT/hypr-home"
+    mkdir -p "$hypr_home"
+    if DOTFILES_OS_RELEASE="$cachy_os" HOME="$hypr_home" \
+        DOTFILES_BACKUP_ROOT="$TMPROOT/backups-hypr" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes --with-hypr \
+        >"$TMPROOT/hypr.log" 2>&1; then
+        ok "--with-hypr se acepta en Arch/CachyOS."
     else
-        bad "--with-omarchy failed on a non-Omarchy system."
-        sed 's/^/    /' "$TMPROOT/cachy-omarchy.log" >&2
+        bad "--with-hypr falló en Arch/CachyOS."
+        sed 's/^/    /' "$TMPROOT/hypr.log" >&2
     fi
-    assert_link_to "$cachy_omarchy_home/.config/hypr/bindings.lua" \
-        "$REPO_ROOT/hypr/.config/hypr/bindings.lua" \
-        "--with-omarchy links the Omarchy-specific hypr package."
+    assert_link_to "$hypr_home/.config/hypr/bindings.lua" \
+        "$REPO_ROOT/.config/hypr/bindings.lua" \
+        "--with-hypr enlaza el archivo opcional de Hyprland."
 
     if DOTFILES_OS_RELEASE="$cachy_os" "$REPO_ROOT/scripts/verify.sh" --repo \
         >"$TMPROOT/cachy-verify.log" 2>&1; then
-        ok "verify.sh --repo passes with ID=cachyos."
+        ok "verify.sh --repo pasa con ID=cachyos."
     else
-        bad "verify.sh --repo failed with ID=cachyos."
+        bad "verify.sh --repo falló con ID=cachyos."
         sed 's/^/    /' "$TMPROOT/cachy-verify.log" >&2
     fi
 else
-    skipped "non-Omarchy deployment tests not executed (stow missing)."
+    skipped "no se ejecutaron las pruebas de Arch/CachyOS (falta stow)."
 fi
 
-section "Zsh runtime in a temporary HOME"
+section "Runtime Zsh en un HOME temporal"
 if have zsh && have stow; then
     zsh_home="$TMPROOT/zsh-runtime-home"
     mkdir -p "$zsh_home"
-    zsh_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-
-    if (cd -- "$REPO_ROOT" && HOME="$zsh_home" stow -v -t "$zsh_home" zsh) \
-        >"$TMPROOT/zsh-stow.log" 2>&1; then
-        ok "zsh package deploys in a temporary HOME."
+    if HOME="$zsh_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-zsh" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/zsh-stow.log" 2>&1; then
+        ok "los archivos Zsh se despliegan en un HOME temporal."
     else
-        bad "zsh package failed to deploy in a temporary HOME."
+        bad "los archivos Zsh no se desplegaron en un HOME temporal."
         sed 's/^/    /' "$TMPROOT/zsh-stow.log" >&2
     fi
 
-    assert_link_to "$zsh_home/.zshrc" "$REPO_ROOT/zsh/.zshrc" "zsh deployment linked ~/.zshrc."
-    assert_link_to "$zsh_home/.zshenv" "$REPO_ROOT/zsh/.zshenv" "zsh deployment linked ~/.zshenv."
+    assert_link_to "$zsh_home/.zshrc" "$REPO_ROOT/home/.zshrc" "el despliegue enlazó ~/.zshrc."
+    assert_link_to "$zsh_home/.zshenv" "$REPO_ROOT/home/.zshenv" "el despliegue enlazó ~/.zshenv."
 
     zsh_run() {
         local mode="$1" code="$2" errfile="$3"
         env -i HOME="$zsh_home" TERM=xterm PATH="$zsh_path" zsh "$mode" "$code" 2>"$errfile"
     }
+    zsh_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
     if zsh_run -c 'exit' "$TMPROOT/zsh-c.err" && [[ ! -s "$TMPROOT/zsh-c.err" ]]; then
-        ok "zsh -c starts cleanly (non-interactive)."
+        ok "zsh -c inicia limpio (no interactivo)."
     else
-        bad "zsh -c printed errors."
+        bad "zsh -c imprimió errores."
         sed 's/^/    /' "$TMPROOT/zsh-c.err" >&2
     fi
 
     if zsh_out="$(zsh_run -ic \
         'print "compinit=$ZSH_COMPINIT_LOADED"; print -l $path' "$TMPROOT/zsh-ic.err")" &&
         [[ ! -s "$TMPROOT/zsh-ic.err" ]]; then
-        ok "zsh -ic starts cleanly (interactive)."
+        ok "zsh -ic inicia limpio (interactivo)."
     else
-        bad "zsh -ic printed errors."
+        bad "zsh -ic imprimió errores."
         sed 's/^/    /' "$TMPROOT/zsh-ic.err" >&2
     fi
 
     if grep -qx 'compinit=1' <<<"$zsh_out"; then
-        ok "compinit runs exactly once per interactive shell."
+        ok "compinit se ejecuta exactamente una vez por shell interactiva."
     else
-        bad "compinit sentinel was not 1."
+        bad "el centinela de compinit no fue 1."
     fi
 
     if [[ -z "$(printf '%s\n' "$zsh_out" | grep -v '^compinit=' | sort | uniq -d)" ]]; then
-        ok "PATH has no duplicate entries in zsh."
+        ok "PATH no tiene entradas duplicadas en Zsh."
     else
-        bad "PATH has duplicate entries in zsh."
+        bad "PATH tiene entradas duplicadas en Zsh."
     fi
 
     if zsh_run -lic 'exit' "$TMPROOT/zsh-lic.err" && [[ ! -s "$TMPROOT/zsh-lic.err" ]]; then
-        ok "zsh -lic starts cleanly (login)."
+        ok "zsh -lic inicia limpio (login)."
     else
-        bad "zsh -lic printed errors."
+        bad "zsh -lic imprimió errores."
         sed 's/^/    /' "$TMPROOT/zsh-lic.err" >&2
     fi
 
     if zsh_run -ic 'whence -w v mkvenv extract mkpaths gpush uvi uvu uvf uvs uvti uvr uvl uvux' \
         "$TMPROOT/zsh-fn.err" | grep -q 'v: function'; then
-        ok "autoload exposes the ported functions."
+        ok "autoload expone las funciones migradas."
     else
-        bad "ported functions are not autoloaded."
+        bad "las funciones migradas no están en autoload."
     fi
 
     if zsh_run -ic 'alias gs g reload' "$TMPROOT/zsh-alias.err" | grep -q 'gs='; then
-        ok "aliases are loaded."
+        ok "los aliases se cargan."
     else
-        bad "aliases are not loaded."
+        bad "los aliases no se cargan."
     fi
 
     if env -i HOME="$zsh_home" TERM=xterm PATH="$zsh_path" ZSH_NO_INTEGRATIONS=1 \
         zsh -ic 'exit' 2>"$TMPROOT/zsh-nointegr.err" && [[ ! -s "$TMPROOT/zsh-nointegr.err" ]]; then
-        ok "zsh starts cleanly with optional integrations disabled."
+        ok "Zsh inicia limpio con integraciones opcionales desactivadas."
     else
-        bad "zsh failed with optional integrations disabled."
+        bad "Zsh falló con integraciones opcionales desactivadas."
         sed 's/^/    /' "$TMPROOT/zsh-nointegr.err" >&2
     fi
 
-    if (cd -- "$REPO_ROOT" && HOME="$zsh_home" stow -D -t "$zsh_home" zsh) \
+    mapfile -t ignore_unstow < <(stow_ignore_args 0)
+    if (cd -- "$REPO_ROOT" && HOME="$zsh_home" stow -D -t "$zsh_home" home &&
+        HOME="$zsh_home" stow -D "${ignore_unstow[@]}" -t "$zsh_home/.config" .config) \
         >"$TMPROOT/zsh-unstow.log" 2>&1; then
-        ok "zsh package removes cleanly from the temporary HOME."
+        ok "home y .config se retiran limpios del HOME temporal."
     else
-        bad "zsh package failed to remove from the temporary HOME."
+        bad "home/.config no se retiraron del HOME temporal."
     fi
-    assert_no_path "$zsh_home/.zshrc" "no residual ~/.zshrc link."
-    assert_no_path "$zsh_home/.zshenv" "no residual ~/.zshenv link."
-    assert_no_path "$zsh_home/.zprofile" "no residual ~/.zprofile link."
+    assert_no_path "$zsh_home/.zshrc" "sin enlace residual ~/.zshrc."
+    assert_no_path "$zsh_home/.zshenv" "sin enlace residual ~/.zshenv."
+    assert_no_path "$zsh_home/.zprofile" "sin enlace residual ~/.zprofile."
 else
-    skipped "zsh runtime tests not executed (zsh or stow missing)."
+    skipped "no se ejecutaron las pruebas de runtime Zsh (falta zsh o stow)."
 fi
 
-section "Conflict backup in a temporary HOME"
-if have stow; then
-    conf_home="$TMPROOT/conflict-home"
-    mkdir -p "$conf_home"
-    printf 'sentinel-bashrc\n' >"$conf_home/.bashrc"
-    if HOME="$conf_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-conflict" \
-        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/conflict.log" 2>&1; then
-        ok "deployment with a conflict completed."
-    else
-        bad "deployment with a conflict failed."
-        sed 's/^/    /' "$TMPROOT/conflict.log" >&2
-    fi
-    assert_link_to "$conf_home/.bashrc" "$REPO_ROOT/bash/.bashrc" "conflicting ~/.bashrc was replaced by a link."
-    backup_file="$(find "$TMPROOT/backups-conflict" -type f -name .bashrc | head -n1)"
-    if [[ -n "$backup_file" && "$(cat -- "$backup_file")" == "sentinel-bashrc" ]]; then
-        ok "conflicting file was backed up intact."
-    else
-        bad "conflicting file was not backed up correctly."
-    fi
-else
-    skipped "conflict test not executed."
-fi
-
-section "Dry-run safety"
-if have stow; then
-    dry_home="$TMPROOT/dry-home"
-    mkdir -p "$dry_home"
-    printf 'sentinel-dry\n' >"$dry_home/.bashrc"
-    if HOME="$dry_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-dry" \
-        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --dry-run >"$TMPROOT/dry.log" 2>&1; then
-        ok "dry-run completed with exit 0."
-    else
-        bad "dry-run failed."
-    fi
-    if [[ "$(cat -- "$dry_home/.bashrc")" == "sentinel-dry" && ! -L "$dry_home/.bashrc" ]]; then
-        ok "dry-run did not touch the existing file."
-    else
-        bad "dry-run modified the existing file."
-    fi
-    assert_no_path "$TMPROOT/backups-dry" "dry-run created no backup directory."
-else
-    skipped "dry-run test not executed."
-fi
-
-section "Relocation and .stowrc target"
+section "Reubicación y .stowrc"
 if have stow; then
     alt_repo="$TMPROOT/otra-ruta/dotfiles"
     mkdir -p "$alt_repo"
-    tar -C "$REPO_ROOT" --exclude=.git -cf - . | tar -C "$alt_repo" -xf -
+    tar -C "$REPO_ROOT" --exclude=.git --exclude='*.local' -cf - . | tar -C "$alt_repo" -xf -
     alt_home="$TMPROOT/alt-home"
     mkdir -p "$alt_home"
 
     if HOME="$alt_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-alt" \
-        "$alt_repo/scripts/deploy-dotfiles.sh" --yes >"$TMPROOT/alt-deploy.log" 2>&1; then
-        ok "deploy-dotfiles.sh works from a repository outside ~/dotfiles."
+        "$alt_repo/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/alt-deploy.log" 2>&1; then
+        ok "deploy-dotfiles.sh funciona desde un repositorio fuera de ~/dotfiles."
     else
-        bad "deploy-dotfiles.sh failed from a relocated repository."
+        bad "deploy-dotfiles.sh falló desde un repositorio reubicado."
         sed 's/^/    /' "$TMPROOT/alt-deploy.log" >&2
     fi
-    assert_link_to "$alt_home/.bashrc" "$alt_repo/bash/.bashrc" \
-        "relocated deployment links to the relocated repository."
+    assert_link_to "$alt_home/.bashrc" "$alt_repo/home/.bashrc" \
+        "el despliegue reubicado enlaza al repositorio reubicado."
 
     rc_home="$TMPROOT/stowrc-home"
     mkdir -p "$rc_home"
-    if rc_out="$(cd -- "$alt_repo" && HOME="$rc_home" stow -n -v git 2>&1)" &&
+    if rc_out="$(cd -- "$alt_repo" && HOME="$rc_home" stow -n -v home 2>&1)" &&
         grep -q '^LINK: \.gitconfig' <<<"$rc_out"; then
-        ok ".stowrc targets HOME when stow runs manually from another location."
+        ok ".stowrc apunta a HOME al ejecutar Stow manualmente desde otra ubicación."
     else
-        bad ".stowrc --target=\$HOME did not work from a relocated repository."
+        bad ".stowrc --target=\$HOME no funcionó desde un repositorio reubicado."
         printf '%s\n' "$rc_out" >&2
     fi
 else
-    skipped "relocation test not executed (stow missing)."
+    skipped "no se ejecutó la prueba de reubicación (falta stow)."
 fi
 
-section "Ghostty personal preferences"
-if have ghostty; then
-    ghost_home="$TMPROOT/ghostty-home"
-    mkdir -p "$ghost_home/.config/ghostty"
-    cp /usr/share/omarchy/config/ghostty/config "$ghost_home/.config/ghostty/config"
-    before_theme="$(grep '^config-file = .*current/theme/ghostty.conf' "$ghost_home/.config/ghostty/config")"
+section "Preferencias personales de Ghostty"
+ghost_home="$TMPROOT/ghostty-home"
+mkdir -p "$ghost_home/.config/ghostty"
+printf '# archivo base local\nfont-size = 12\n' >"$ghost_home/.config/ghostty/config"
+if HOME="$ghost_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-ghostty" \
+    "$REPO_ROOT/scripts/ghostty-personal.sh" --yes >"$TMPROOT/ghostty.log" 2>&1; then
+    ok "ghostty-personal.sh aplicó preferencias en un HOME temporal."
+else
+    bad "ghostty-personal.sh falló."
+    sed 's/^/    /' "$TMPROOT/ghostty.log" >&2
+fi
 
-    if HOME="$ghost_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-ghostty" \
-        "$REPO_ROOT/scripts/ghostty-personal.sh" --yes >"$TMPROOT/ghostty.log" 2>&1; then
-        ok "ghostty-personal.sh applied preferences in a temporary HOME."
-    else
-        bad "ghostty-personal.sh failed."
-        sed 's/^/    /' "$TMPROOT/ghostty.log" >&2
-    fi
+if grep -q 'dotfiles: preferencias personales' "$ghost_home/.config/ghostty/config"; then
+    ok "se agregó el bloque personal."
+else
+    bad "no se agregó el bloque personal."
+fi
+if grep -qx 'font-size = 12' "$ghost_home/.config/ghostty/config"; then
+    ok "se preservó el contenido base del archivo local."
+else
+    bad "cambió el contenido base del archivo local."
+fi
 
-    if grep -q 'dotfiles: preferencias personales' "$ghost_home/.config/ghostty/config"; then
-        ok "personal block was added."
-    else
-        bad "personal block was not added."
-    fi
-    if [[ "$(grep '^config-file = .*current/theme/ghostty.conf' "$ghost_home/.config/ghostty/config")" == "$before_theme" ]]; then
-        ok "Omarchy's dynamic theme line was preserved."
-    else
-        bad "Omarchy's dynamic theme line changed."
-    fi
+hash1="$(sha256sum "$ghost_home/.config/ghostty/config" | awk '{print $1}')"
+HOME="$ghost_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-ghostty" \
+    "$REPO_ROOT/scripts/ghostty-personal.sh" --yes >"$TMPROOT/ghostty2.log" 2>&1 || true
+hash2="$(sha256sum "$ghost_home/.config/ghostty/config" | awk '{print $1}')"
+if [[ "$hash1" == "$hash2" ]]; then
+    ok "ghostty-personal.sh es idempotente."
+else
+    bad "ghostty-personal.sh modificó el archivo en la segunda ejecución."
+fi
 
-    hash1="$(sha256sum "$ghost_home/.config/ghostty/config" | awk '{print $1}')"
-    HOME="$ghost_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-ghostty" \
-        "$REPO_ROOT/scripts/ghostty-personal.sh" --yes >"$TMPROOT/ghostty2.log" 2>&1 || true
-    hash2="$(sha256sum "$ghost_home/.config/ghostty/config" | awk '{print $1}')"
-    if [[ "$hash1" == "$hash2" ]]; then
-        ok "ghostty-personal.sh is idempotent."
+if HOME="$ghost_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-ghostty" \
+    "$REPO_ROOT/scripts/ghostty-personal.sh" --yes --remove >"$TMPROOT/ghostty3.log" 2>&1; then
+    if ! grep -q 'dotfiles: preferencias personales' "$ghost_home/.config/ghostty/config"; then
+        ok "--remove limpió el bloque personal."
     else
-        bad "ghostty-personal.sh changed the file on the second run."
-    fi
-
-    if HOME="$ghost_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-ghostty" \
-        "$REPO_ROOT/scripts/ghostty-personal.sh" --yes --remove >"$TMPROOT/ghostty3.log" 2>&1; then
-        if ! grep -q 'dotfiles: preferencias personales' "$ghost_home/.config/ghostty/config"; then
-            ok "--remove cleaned the personal block."
-        else
-            bad "--remove left the personal block behind."
-        fi
-    else
-        bad "--remove failed."
+        bad "--remove dejó el bloque personal."
     fi
 else
-    skipped "ghostty is not installed; personal-preferences test not executed."
+    bad "--remove falló."
 fi
 
-section "Repository-only verification"
+section "Instalador integral"
+if have stow && have pacman; then
+    inst_home="$TMPROOT/install-home"
+    mkdir -p "$inst_home"
+    if HOME="$inst_home" DOTFILES_BACKUP_ROOT="$TMPROOT/install-backups" \
+        "$REPO_ROOT/install" --dry-run >"$TMPROOT/install-dry.log" 2>&1; then
+        ok "install --dry-run finaliza sin cambios."
+    else
+        bad "install --dry-run falló."
+        sed 's/^/    /' "$TMPROOT/install-dry.log" >&2
+    fi
+    assert_no_path "$inst_home/.config" "install --dry-run no crea directorios en HOME."
+    if HOME="$inst_home" DOTFILES_BACKUP_ROOT="$TMPROOT/install-backups" \
+        "$REPO_ROOT/install" --dry-run --with-hypr >"$TMPROOT/install-hypr.log" 2>&1 &&
+        grep -q 'hypr:.*incluido' "$TMPROOT/install-hypr.log"; then
+        ok "install --dry-run --with-hypr incluye Hyprland."
+    else
+        bad "install --dry-run --with-hypr falló."
+    fi
+else
+    skipped "no se ejecutó install --dry-run (faltan pacman o stow)."
+fi
+
+section "Verificación de solo repositorio"
 if "$REPO_ROOT/scripts/verify.sh" --repo >"$TMPROOT/verify.log" 2>&1; then
-    ok "verify.sh --repo passed."
+    ok "verify.sh --repo pasó."
 else
-    bad "verify.sh --repo failed."
+    bad "verify.sh --repo falló."
     sed 's/^/    /' "$TMPROOT/verify.log" >&2
 fi
 
-printf '\n== Summary ==\n'
-printf 'passed: %d, failed: %d, skipped: %d\n' "$PASS" "$FAIL" "$SKIP"
+printf '\n== Resumen ==\n'
+printf 'pasaron: %d, fallaron: %d, omitidas: %d\n' "$PASS" "$FAIL" "$SKIP"
 if (( FAIL > 0 )); then
     exit 1
 fi

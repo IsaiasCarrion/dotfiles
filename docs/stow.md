@@ -1,168 +1,234 @@
-# GNU Stow: estado, despliegue y vuelta atrás
+# GNU Stow: arquitectura centralizada, despliegue y rollback
 
-Solo los paquetes Stow listados abajo reproducen su ruta bajo `$HOME`. Los
-demás directorios del repo (`docs/`, `packages/`, `scripts/`, `assets/`,
-`ai-rag/`) no son paquetes Stow. `.stowrc` contiene `--no-folding` y
-`--target=$HOME`: Stow enlaza **archivos individuales**, no directorios
-completos, y apunta a `$HOME` aunque el repositorio esté clonado en otra ruta
-(si enlazara `~/.config/git` entero, todo lo que escriba Git terminaría dentro
-del repo).
+Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
+[architecture.md](architecture.md). Estado real: [inventory.md](inventory.md).
 
-## Estado actual (Omarchy 4.6.1)
+## Principio
 
-GNU Stow 2.4.1 está instalado. El estado real de este `$HOME` es:
+Los archivos desplegados son **enlaces simbólicos individuales** creados por
+GNU Stow. La fuente de verdad está en `~/dotfiles/`.
 
-| Paquete | Destino | Estado |
-|---|---|---|
-| `bash` | `~/.bashrc`, `~/.bash_profile` | desplegado |
-| `bash-arch` | `~/.config/bash/pacman.sh` | desplegado |
-| `git` | `~/.gitconfig`, `~/.gitignore_global` | desplegado |
-| `opencode` | `~/.config/opencode/opencode.jsonc`, `AGENTS.md`, `dcp.jsonc`, plantilla | desplegado |
-| `hypr` | `~/.config/hypr/bindings.lua` | desplegado (solo Omarchy; en Arch/CachyOS se omite salvo `--with-omarchy`) |
-| `zsh` | `~/.zshenv`, `~/.zprofile`, `~/.zshrc`, `~/.config/zsh/` | desplegado; `deploy-dotfiles.sh` lo enlaza y nunca cambia la shell de login |
-| `git-delta` | `~/.config/git/delta.gitconfig` | no desplegado: falta el binario `delta` |
+```text
+~/dotfiles/
+├── .stowrc                 # --no-folding y --target=$HOME
+├── home/                   # paquete Stow -> $HOME
+│   ├── .bash_profile
+│   ├── .bashrc
+│   ├── .gitconfig
+│   ├── .gitignore_global
+│   ├── .zshenv
+│   ├── .zprofile
+│   └── .zshrc
+└── .config/                # paquete Stow -> ~/.config/<app>
+    ├── bash/pacman.sh
+    ├── ghostty/
+    │   ├── config.ghostty
+    │   └── personal.conf
+    ├── git/delta.gitconfig
+    ├── hypr/bindings.lua
+    ├── opencode/
+    │   ├── AGENTS.md
+    │   ├── dcp.jsonc
+    │   ├── examples/opencode.omniroute.jsonc
+    │   └── opencode.jsonc
+    ├── starship.toml
+    └── zsh/
+        ├── aliases/
+        ├── config/
+        ├── functions/
+        ├── integrations/
+        └── local.zsh.example
+```
 
-`hypr` solo aporta el archivo de overrides personales. No contiene
-`hyprland.lua`, `input.lua`, `looknfeel.lua`, `monitors.lua` ni los defaults de
-Omarchy. Ghostty, Starship y el escritorio siguen siendo de Omarchy.
+`~/.dotfiles-backup/` está fuera del repositorio y nunca se versiona.
 
-## Simular antes de aplicar
+## Dos invocaciones Stow
+
+GNU Stow no administra archivos sueltos en la raíz del *stow dir* y los
+paquetes son directorios de primer nivel. Por eso:
+
+| Paquete | Stow dir | Target | Resultado |
+|---|---|---|---|
+| `home` | `~/dotfiles` | `$HOME` (desde `.stowrc`) | `~/.bashrc`, `~/.bash_profile`, `~/.gitconfig`, `~/.gitignore_global`, `~/.zshenv`, `~/.zprofile`, `~/.zshrc` |
+| `.config` | `~/dotfiles` | `~/.config` explícito | `~/.config/{bash,ghostty,git,hypr,opencode,zsh}/...` y `~/.config/starship.toml` |
+
+`stow -t "$HOME" .config` enlazaría el contenido en `~/bash`, `~/zsh`, etc.,
+por eso `.config` usa target `~/.config`. No se crean capas adicionales: cada
+archivo queda como enlace individual dentro de su aplicación.
+
+## Contrato de despliegue
+
+`scripts/deploy-dotfiles.sh` **simula por defecto** y sólo modifica el sistema
+con `--apply`:
 
 ```bash
 cd ~/dotfiles
 
-# Simulación sin escribir nada (común a Arch/CachyOS/Omarchy)
-stow -n -v bash bash-arch git opencode zsh
+# Simulación: lista conflictos y muestra la simulación de Stow
+./scripts/deploy-dotfiles.sh
+./scripts/deploy-dotfiles.sh --dry-run
 
-# Solo en Omarchy (o con --with-omarchy si usás su config de Hyprland)
-stow -n -v hypr
+# Aplicación real (sólo tras revisar y contar con autorización)
+./scripts/deploy-dotfiles.sh --apply
+./scripts/deploy-dotfiles.sh --apply --yes
 
-# Incluir delta solo si está instalado
-command -v delta && stow -n -v git-delta
+# Incluir el módulo opcional de Hyprland
+./scripts/deploy-dotfiles.sh --apply --yes --with-hypr
 ```
 
-`--target=$HOME` ya está en `.stowrc`; `-t "$HOME"` explícito es equivalente e
-inofensivo.
+Opciones:
 
-`stow -n` muestra `LINK:` para lo que crearía y falla si hay un archivo real en
-el destino. No crea enlaces ni mueve archivos.
+- `--apply`: mueve conflictos al backup y ejecuta Stow real.
+- `--dry-run`: fuerza simulación (comportamiento por defecto).
+- `--yes`, `-y`: no pide confirmación al respaldar conflictos.
+- `--with-hypr`: incluye `.config/hypr/bindings.lua`; sin la opción se omite.
+- `--backup-only`: detecta y respalda conflictos sin ejecutar Stow; lo usa
+  `./install` para separar el respaldo del despliegue.
+- `-h`, `--help`: ayuda en español.
 
-## Despliegue real
+Exclusiones validadas con GNU Stow 2.4.1 (patrones anclados):
 
-El script recomendado respalda conflictos antes de enlazar:
-
-```bash
-./scripts/deploy-dotfiles.sh --dry-run   # conflictos + simulación
-./scripts/deploy-dotfiles.sh             # aplicar con confirmación
+```text
+--ignore=^hypr($|/)
+--ignore=^git/delta\.gitconfig$
 ```
 
-o manualmente, después de resolver conflictos:
+`git/delta.gitconfig` se omite automáticamente si `delta` no está instalado,
+para no romper `git` como pager. El paquete legado `opencode/` de la raíz nunca
+se despliega.
+
+### Conflictos y backups
+
+Si existen archivos reales o enlaces ajenos en el destino:
+
+1. La simulación los lista y no modifica nada.
+2. Con `--apply`, se pide confirmación salvo `--yes`.
+3. Se crea `~/.dotfiles-backup/<timestamp>/` con permisos `700`.
+4. Se mueven los conflictos preservando su ruta relativa a `$HOME`.
+5. Se escribe `manifest.txt`, se genera `manifest.sha256` y se verifica con
+   `sha256sum -c`.
+6. Se actualiza `LATEST` y luego se ejecuta Stow.
+
+No se usa `stow --adopt`. Si un destino llega al repositorio a través de un
+directorio enlazado, el script avisa y no lo sobrescribe.
+
+El instalador integral `./install` usa estas mismas garantías: primero ejecuta
+`deploy-dotfiles.sh --backup-only`, luego prepara directorios locales y al final
+despliega con Stow. En `--dry-run` no crea backups ni enlaces.
+
+## Qué queda fuera de Stow
+
+No se versionan ni enlazan:
+
+- Configuración y archivos generados del entorno gráfico local (Niri, greetd,
+  temas y estado asociado).
+- `~/.config/ghostty/themes/dankcolors` y el archivo local
+  `~/.config/ghostty/config` cuando existe.
+- `~/.config/opencode/service.json`, `auth.json`, sesiones, logs y caché. Los
+  cuatro archivos versionados de `.config/opencode/` sí se enlazan de forma
+  individual; `~/.config/opencode/` sigue siendo un directorio real.
+- `~/.config/zsh/local.zsh`, `~/.gitconfig.local`, `~/.bashrc.local`.
+- `~/.opencode/`, `~/.config/gh/`, `~/.hermes/` y `~/Documents/AI-RAG/`.
+
+Clasificación dentro de `.config`:
+
+- **Canónico:** `bash/`, `ghostty/config.ghostty`, `opencode/`, `starship.toml`,
+  `zsh/` y `git/delta.gitconfig` cuando `delta` está instalado.
+- **Opcional:** `hypr/bindings.lua` sólo con `--with-hypr`.
+- **Auxiliar:** `ghostty/personal.conf` para un archivo local de Ghostty; no es
+  importado por `config.ghostty`.
+- **Legado no desplegado:** `~/dotfiles/opencode/.config/opencode/`.
+
+## Simulación y verificación
+
+`stow -n` muestra `LINK:`/`MKDIR:` sin modificar el sistema y falla ante
+conflictos con archivos reales. Después de aplicar:
 
 ```bash
-cd ~/dotfiles
-stow -v bash bash-arch git opencode zsh
-stow -v hypr                 # solo Omarchy, o --with-omarchy explícito
-command -v delta && stow -v git-delta
+./scripts/verify.sh --repo
+./scripts/verify.sh
 ```
 
-Reglas:
-
-- **Nunca** `stow --adopt`: adoptar sobrescribe el repo con lo que haya en
-  `$HOME`.
-- Si un archivo real existe en el destino, `deploy-dotfiles.sh` lo mueve a
-  `~/.dotfiles-backup/<timestamp>/` con un `manifest.txt`; no lo borra.
-- Si un enlace apunta a otro sitio, también se respalda; no se pisa.
-- `--dry-run` no crea respaldos ni enlaces.
-
-## Rehacer enlaces tras agregar/renombrar archivos
+Comprobaciones manuales útiles:
 
 ```bash
-stow -R -v -t "$HOME" hypr
-stow -R -v -t "$HOME" zsh
-```
-
-`-R` vuelve a enlazar ese paquete. No usar `-R` sobre un paquete que tenga
-archivos locales sin respaldar.
-
-## Retirar un paquete
-
-```bash
-stow -D -v -t "$HOME" hypr
-stow -D -v -t "$HOME" zsh   # solo si no vas a usar Zsh
-```
-
-Borra solo los enlaces; los archivos del repo quedan intactos. No ejecutar `-D`
-sobre `bash` sin haber leído la sección de vuelta atrás.
-
-## Verificar
-
-```bash
-./scripts/verify.sh          # despliegue real + entorno Omarchy
-./scripts/verify.sh --repo   # solo el repositorio, sin links en HOME
-./scripts/test.sh            # pruebas completas en HOMEs temporales
-```
-
-`verify.sh` consulta el plugin de OpenCode; si no querés tocar su caché, usá
-las comprobaciones manuales de `docs/inventory.md` o `test.sh`.
-
-## Vuelta atrás
-
-Primero se retiran los enlaces gestionados. Después se restauran únicamente los
-pares reales del manifiesto: líneas con formato `origen -> respaldo` cuyo
-respaldo esté **dentro** del directorio de backup. Se ignoran encabezados,
-comentarios y líneas informativas como `enlace: ...`.
-
-```bash
-cd ~/dotfiles
-stow -D -v -t "$HOME" bash bash-arch git opencode zsh hypr
-command -v delta && stow -D -v -t "$HOME" git-delta
-
-for backup in "$HOME"/.dotfiles-backup/*/; do
-    backup="${backup%/}"
-    [ -L "$backup" ] && continue
-    [ -f "$backup/manifest.txt" ] || continue
-    while IFS= read -r line; do
-        [[ "$line" == *" -> "* ]] || continue
-        orig="${line%% -> *}"
-        dest="${line#* -> }"
-
-        # Solo pares de restauración reales: el respaldo debe estar dentro del backup.
-        case "$dest" in
-            "$backup"/*) ;;
-            *) continue ;;
-        esac
-        case "$orig" in
-            "$HOME"/*) ;;
-            *) continue ;;
-        esac
-
-        [[ -e "$dest" || -L "$dest" ]] || {
-            printf 'falta el respaldo: %s\n' "$dest" >&2
-            continue
-        }
-        if [[ -e "$orig" || -L "$orig" ]]; then
-            printf 'ya existe, no se pisa: %s\n' "$orig" >&2
-            continue
-        fi
-
-        mkdir -p -- "$(dirname -- "$orig")"
-        cp -a -- "$dest" "$orig"
-    done <"$backup/manifest.txt"
+find "$HOME/.config/zsh" -type l -printf '%p -> %l\n'
+find "$HOME/.config/ghostty" -maxdepth 2 -printf '%y %p -> %l\n'
+find "$HOME/.config/opencode" -maxdepth 2 -printf '%y %p -> %l\n' | sort
+for f in ~/.zshenv ~/.zprofile ~/.zshrc ~/.bashrc ~/.bash_profile ~/.gitconfig; do
+  printf '%s -> %s\n' "$f" "$(readlink -f "$f")"
 done
 ```
 
-`LATEST` apunta al backup más reciente y sirve para inspeccionarlo, pero no es
-una restauración completa: los originales de Bash y de Hyprland están en
-backups distintos. El bucle recorre todos los backups y restaura cada par una
-sola vez; si el destino ya existe, no lo pisa.
+En `~/.config/opencode/` deben verse enlaces individuales para `AGENTS.md`,
+`opencode.jsonc`, `dcp.jsonc` y `examples/opencode.omniroute.jsonc`. El archivo
+local `service.json` debe seguir siendo un archivo regular ajeno a Stow; no se
+lee, no se sigue con `readlink -f` y no se modifica durante la verificación.
 
-## Backups existentes
+Ghostty y Zsh:
 
-| Backup | Contenido |
+```bash
+ghostty +validate-config
+ghostty +show-config --no-pager
+zsh -lic 'HISTFILE=/dev/null; echo ok'
+zsh -lc 'HISTFILE=/dev/null; echo ok'
+```
+
+## Reglas de seguridad
+
+- Nunca usar `stow --adopt`.
+- No ejecutar `git add .`, commits ni push como parte del despliegue.
+- Simular siempre antes de aplicar y revisar que la salida no proponga cambios
+  sobre configuraciones ajenas al alcance.
+- Si existe un archivo real o enlace ajeno en el destino, detenerse y
+  respaldarlo primero.
+- Mantener backups anteriores; crear uno nuevo antes de cambios.
+- No tocar configuraciones generadas ni archivos runtime de OpenCode.
+- Si una operación requiere contraseña, detenerse y pedir al usuario que la
+  ejecute.
+
+## Retirar enlaces
+
+Sólo se retiran los enlaces gestionados; los archivos del repositorio
+permanecen:
+
+```bash
+cd ~/dotfiles
+stow -D -v home
+stow -D -v --ignore='^hypr($|/)' --ignore='^git/delta\.gitconfig$' \
+  -t "$HOME/.config" .config
+```
+
+`stow -D` sobre `.config` retira los enlaces gestionados de Zsh, Ghostty,
+OpenCode y demás módulos. Los archivos locales no gestionados, como
+`~/.config/opencode/service.json`, permanecen en el sistema.
+
+## Backups y rollback
+
+| Backup | Uso |
 |---|---|
-| `20261114-074343-bash` | `.bashrc`, `.bash_profile`, `original-files/` y manifiesto |
-| `20261114-074832-global` | solo manifiesto; no hubo conflictos globales |
-| `20261115-080708` | `bindings.lua` original y manifiesto (creado al desplegar `hypr`) |
+| `20261228-154007` | estado previo a la primera fase; intacto |
+| `20261228-160452` | estado completo previo a Fase 3; 327 archivos con SHA-256 verificado |
+| `20261230-071537-task06-docs` | documentos previos a la auditoría Tarea 06; manifiesto verificado |
+| `20261230-074646-task05-alineacion` | árbol de trabajo, archivos locales de `$HOME` y metadatos previos a la Tarea 05; manifiesto verificado |
+| `20261230-080316` | `.bashrc`, `.bash_profile` y `.gitconfig` locales movidos durante el despliegue real; manifiesto SHA-256 verificado |
+| `20261230-090152-task05c-files` | archivos editados al inicio de la Tarea 05C; manifiesto SHA-256 verificado |
+| `20261230-092452-task05c-pre-filter-worktree` | archivos de trabajo (sin `.git` ni historia) previos al saneamiento Git; manifiesto SHA-256 verificado |
 
-Los backups viven fuera del repositorio y no se versionan. No se eliminan
-automáticamente.
+`~/.dotfiles-backup/LATEST` apunta a `20261230-080316`, el último backup
+verificado del despliegue. Los backups posteriores de archivos y metadatos no
+reemplazan esa referencia; el snapshot previo al saneamiento Git no contiene
+historia ni objetos del repositorio.
+
+Para rollback de un archivo concreto, restaurar desde el backup correspondiente
+sin sobrescribir cambios concurrentes. Para retirar el despliegue actual:
+
+```bash
+cd ~/dotfiles
+stow -D -v home
+stow -D -v --ignore='^hypr($|/)' --ignore='^git/delta\.gitconfig$' \
+  -t "$HOME/.config" .config
+```
+
+Luego restaurar manualmente desde `~/.dotfiles-backup/<timestamp>/` lo que se
+necesite.

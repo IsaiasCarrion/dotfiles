@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# scripts/install-addy-skills.sh — optional, pinned Addy agent skills.
-# Arch/Omarchy: requires git (packages/base.txt).
+# scripts/install-addy-skills.sh — skills opcionales de Addy, con versión fijada.
+# Requiere git (packages/base.txt) y Arch Linux o derivado.
 #
-# Installs a curated subset (default) or all skills from
-# https://github.com/addyosmani/agent-skills into the global OpenCode skill
-# directory. Skills are only advertised by name and description, so the full
-# pack still costs little context; the curated set keeps the list smaller.
+# Instala un subconjunto curado (por defecto) o todas las skills de
+# https://github.com/addyosmani/agent-skills en el directorio global de skills
+# de OpenCode. Las skills se anuncian por nombre y descripción, así que el
+# paquete completo consume poco contexto; el conjunto curado mantiene la lista
+# más breve.
 #
-# Pinned commit: keep it in sync with docs/opencode.md.
+# Commit fijado: mantener sincronizado con docs/opencode.md.
 
 # shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -33,18 +34,18 @@ CURATED=(
 
 usage() {
     cat <<'EOF'
-Usage: scripts/install-addy-skills.sh [options]
+Uso: scripts/install-addy-skills.sh [opciones]
 
-Options:
-  --dry-run          Show what would be copied; change nothing.
-  --yes, -y          Do not ask before replacing skills installed by this script.
-  --all              Install every skill in the pinned repository.
-  --skill <id>       Install one extra skill (repeatable).
-  --list             Clone the pinned commit and list available skills.
-  -h, --help         Show this help.
+Opciones:
+  --dry-run          Mostrar qué se copiaría; no modificar nada.
+  --yes, -y          No preguntar antes de reemplazar skills instaladas por este script.
+  --all              Instalar todas las skills del repositorio fijado.
+  --skill <id>       Instalar una skill adicional (repetible).
+  --list             Clonar el commit fijado y listar las skills disponibles.
+  -h, --help         Mostrar esta ayuda.
 
-The pin is updated manually after reviewing the upstream changes. This script
-never touches ~/.config/opencode/AGENTS.md.
+El commit fijado se actualiza manualmente después de revisar los cambios
+upstream. Este script nunca toca ~/.config/opencode/AGENTS.md.
 EOF
 }
 
@@ -60,13 +61,13 @@ while (($#)); do
         --yes|-y) ASSUME_YES=1 ;;
         --all) INSTALL_ALL=1 ;;
         --skill)
-            [[ -n "${2:-}" ]] || die "--skill needs an ID."
+            [[ -n "${2:-}" ]] || die "--skill necesita un ID."
             EXTRA+=("$2")
             shift
             ;;
         --list) LIST_ONLY=1 ;;
         -h|--help) usage; exit 0 ;;
-        *) die "Unknown option: $1" ;;
+        *) die "Opción desconocida: $1" ;;
     esac
     shift
 done
@@ -77,7 +78,7 @@ trap cleanup EXIT
 
 clone_pin() {
     tmp="$(mktemp -d)"
-    log "Cloning Addy skills at $ADDY_COMMIT"
+    log "Clonando skills de Addy en $ADDY_COMMIT"
     run git clone --filter=blob:none --no-checkout "$ADDY_REPO" "$tmp/repo"
     if (( DRY_RUN )); then
         return 0
@@ -91,10 +92,10 @@ main() {
     clone_pin
 
     if (( DRY_RUN )); then
-        info "Dry run: would install from $ADDY_REPO at $ADDY_COMMIT."
-        info "Curated: ${CURATED[*]}"
+        info "Simulación: se instalaría desde $ADDY_REPO en $ADDY_COMMIT."
+        info "Curadas: ${CURATED[*]}"
         if (( INSTALL_ALL )); then
-            info "All skills requested."
+            info "Se solicitaron todas las skills."
         fi
         return 0
     fi
@@ -113,7 +114,7 @@ main() {
         selected=("${available[@]}")
     fi
 
-    # De-duplicate while keeping order.
+    # Quitar duplicados conservando el orden.
     local -a unique=()
     local skill
     for skill in "${selected[@]}"; do
@@ -121,16 +122,16 @@ main() {
     done
 
     if ((${#unique[@]} == 0)); then
-        die "No skills selected."
+        die "No se seleccionó ninguna skill."
     fi
 
     for skill in "${unique[@]}"; do
-        [[ -f "$repo/skills/$skill/SKILL.md" ]] || die "Skill not found in pinned commit: $skill"
+        [[ -f "$repo/skills/$skill/SKILL.md" ]] || die "Skill no encontrada en el commit fijado: $skill"
     done
 
     mkdir -p -- "$SKILLS_DIR" "$REFS_DIR"
 
-    # Remove only directories this script installed previously.
+    # Quitar solo directorios instalados previamente por este script.
     if [[ -f "$MANIFEST" ]]; then
         local old
         while IFS= read -r old; do
@@ -146,9 +147,9 @@ main() {
     fi
 
     if ! (( ASSUME_YES )); then
-        log "Installing ${#unique[@]} skill(s) into ${SKILLS_DIR/#$HOME/~}:"
+        log "Instalando ${#unique[@]} skill(s) en ${SKILLS_DIR/#$HOME/~}:"
         info "${unique[*]}"
-        confirm "Continue?" || die "Aborted; nothing was changed."
+        confirm "¿Continuar?" || die "Cancelado; no se modificó nada."
     fi
 
     for skill in "${unique[@]}"; do
@@ -156,12 +157,12 @@ main() {
         cp -a -- "$repo/skills/$skill" "$SKILLS_DIR/$skill"
     done
 
-    # Skills reference ../../references, so keep the shared files beside them.
+    # Las skills referencian ../../references; conservar los archivos compartidos.
     cp -a -- "$repo/references/." "$REFS_DIR/"
 
     printf '%s\n' "${unique[@]}" >"$MANIFEST"
-    log "Installed ${#unique[@]} Addy skill(s)."
-    info "Update the pin in scripts/install-addy-skills.sh after reviewing upstream."
+    log "Se instalaron ${#unique[@]} skill(s) de Addy."
+    info "Actualizá el commit fijado en scripts/install-addy-skills.sh tras revisar upstream."
 }
 
 main "$@"

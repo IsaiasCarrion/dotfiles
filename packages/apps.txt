@@ -1,9 +1,7 @@
-# Personal applications installed by the default bootstrap.
-# All of them are available in the official Arch repositories.
-#
-# Omarchy ships ghostty optionally and obsidian by default; opencode may be
-# provided through mise. The installer skips whatever is already installed or
-# already provided by Omarchy. Zed is optional: see packages/optional.txt.
+# Aplicaciones personales instaladas por el bootstrap por defecto.
+# Todas están disponibles en los repositorios oficiales de Arch Linux.
+# El instalador omite lo que ya está instalado. Zed es opcional: ver
+# packages/optional.txt.
 
 ghostty
 opencode

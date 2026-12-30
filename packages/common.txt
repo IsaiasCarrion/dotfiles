@@ -1,9 +1,7 @@
-# CLI tools used by the personal configurations.
-# Omarchy already ships most of them; listing them keeps the repository
-# self-documenting and works on a plain Arch system too. The installer only
-# installs what is missing.
+# Herramientas CLI y desarrollo usadas por las configuraciones personales.
+# El instalador solo instala las que faltan; todas provienen de repositorios
+# oficiales de Arch Linux.
 
-# Provided by a stock Omarchy install (kept for portability).
 bash-completion
 ripgrep
 fzf
@@ -15,16 +13,13 @@ starship
 tmux
 neovim
 
-# These tools stay listed so the repository also works on plain Arch; on
-# Omarchy the installer skips them when mise already provides them
-# (see /etc/mise/conf.d/omarchy-tools.toml).
-
-# Personal additions not guaranteed by Omarchy.
+# Herramientas de desarrollo, utilidades personales y mantenimiento de Git.
 tree
 python
 git-delta
 github-cli
-
-# On Omarchy 4.6+, uv and gh are pacman packages; older Omarchy releases
-# provided them through mise and the installer skips them automatically.
 uv
+mise
+rust
+podman
+git-filter-repo

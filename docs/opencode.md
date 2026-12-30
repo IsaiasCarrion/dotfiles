@@ -1,145 +1,141 @@
 # OpenCode V2 en este repositorio
 
-OpenCode V2 separa la configuración del **servidor/agente** de la configuración de la **terminal**.
-El repositorio versiona solo la primera; la segunda es preferencia local de cada equipo.
+OpenCode V2 separa la configuración del **servidor/agente** de la configuración
+de la **terminal**. El repositorio versiona solo la primera; los datos locales,
+secretos y preferencias de terminal permanecen fuera de Git y fuera de Stow.
 
-## Instalación
+En este equipo la versión verificada es `opencode v2.6.7`.
 
-En Omarchy 4.6+, OpenCode viene como paquete pacman; versiones anteriores lo
-proveían mediante **mise** (`/etc/mise/conf.d/omarchy-tools.toml`). No instales
-dos copias encima. En Arch puro y CachyOS el paquete oficial `opencode` de los
-repositorios es válido; el instalador del repo omite pacman cuando mise ya
-provee la herramienta.
+## Ubicación canónica y despliegue
 
-```bash
-opencode --version     # opencode v2.x
+La fuente de verdad es:
+
+```text
+~/dotfiles/.config/opencode/
+├── AGENTS.md
+├── opencode.jsonc
+├── dcp.jsonc
+└── examples/
+    └── opencode.omniroute.jsonc
 ```
 
-El CLI ya queda en `PATH`; no hace falta enlazar nada en `~/.local/bin`. Omarchy
-provee además una configuración base mínima; este repo la complementa.
+Se despliega como parte del paquete Stow `.config` con target `~/.config`,
+usando `--no-folding` y enlaces simbólicos individuales:
 
-Verificación:
-
-```bash
-opencode --version
-opencode plugin list
+```text
+~/.config/opencode/AGENTS.md                         -> ../../dotfiles/.config/opencode/AGENTS.md
+~/.config/opencode/opencode.jsonc                    -> ../../dotfiles/.config/opencode/opencode.jsonc
+~/.config/opencode/dcp.jsonc                         -> ../../dotfiles/.config/opencode/dcp.jsonc
+~/.config/opencode/examples/opencode.omniroute.jsonc -> ../../../dotfiles/.config/opencode/examples/opencode.omniroute.jsonc
 ```
 
-## Convivencia con Omarchy
-
-Omarchy entrega dos archivos que **no se reemplazan**:
-
-| Archivo | Contenido | Dueño |
-|---|---|---|
-| `~/.config/opencode/opencode.json` | `{"update": "disable"}` | Omarchy |
-| `~/.config/opencode/cli.json` | Tema de la TUI (`system`) | Omarchy |
-
-OpenCode carga, en este orden: `config.json`, `opencode.json`, `opencode.jsonc`.
-Por eso el `opencode.jsonc` del repo se **fusiona encima** de la base de
-Omarchy sin pisarla. No agregues `"update"` al jsonc: Omarchy ya lo desactiva.
-Si `omarchy refresh` reemplaza `opencode.json`, el jsonc sigue aplicándose.
-
-`~/.config/opencode/service.json` (secreto) y `auth.json` no se versionan ni se
-enlazan.
+El directorio real `~/.config/opencode/` también contiene `service.json`, un
+archivo local ajeno al repositorio y a Stow que no se versiona, no se enlaza y
+no debe leerse, copiarse ni modificarse. El procedimiento de Stow no debe
+tocar archivos locales ni usar `stow --adopt`; ver [stow.md](stow.md).
 
 ## Archivos versionados
 
-`opencode/.config/opencode/` se enlaza a `~/.config/opencode/`:
-
-| Archivo | Función |
+| Archivo en `.config/opencode/` | Función |
 |---|---|
-| `opencode.jsonc` | Config global V2: modelo, plugins, límites, compactación, permisos |
-| `AGENTS.md` | Reglas globales: Ponytail Lite, disciplina de tokens, seguridad |
-| `dcp.jsonc` | Configuración de Dynamic Context Pruning (DCP) |
-| `opencode.omniroute.example.jsonc` | Plantilla de proveedor OmniRoute, **no** activa |
+| `opencode.jsonc` | Configuración global V2: límites de salida de herramientas, compactación, exclusiones del watcher y permisos sensibles. No fija modelo ni declara plugins. |
+| `AGENTS.md` | Instrucciones globales breves equivalentes a Ponytail Lite: concisión, disciplina de tokens, inspección previa, planificación, verificación y seguridad. |
+| `dcp.jsonc` | Propuesta inactiva de Dynamic Context Pruning (DCP). OpenCode no la carga mientras el plugin no esté declarado en `opencode.jsonc`. |
+| `examples/opencode.omniroute.jsonc` | Ejemplo no activo de proveedor OmniRoute. Usa `{env:OMNIROUTE_API_KEY}` y no contiene credenciales reales. |
 
-`~/.config/opencode/service.json` (contraseña del servicio) y `auth.json` **no** se versionan.
-Tampoco `dcp-prompts/`.
-
-### Configuración de terminal
-
-Temas, keybinds y preferencias de la TUI viven en `~/.config/opencode/cli.json`,
-que administra Omarchy. El repo no lo versiona ni lo enlaza; si querés cambiarlo,
-usá la configuración de Omarchy o editá ese archivo fuera del repositorio.
+No hay `.opencode/` ni configuración personal de agentes dentro del repositorio.
 
 ## Modelo
 
-`opencode.jsonc` usa:
+`opencode.jsonc` no contiene la clave `model`: no hay ningún modelo global
+fijado. La elección de modelo queda en la preferencia local o en una decisión
+explícita del usuario.
 
-```jsonc
-"model": "opencode/big-pickle"
-```
+Para usar OmniRoute no alcanza con el ejemplo: hay que activar el gateway,
+fusionar el bloque `providers` en la configuración y elegir el modelo en la
+configuración local o en `opencode.jsonc` según corresponda. El ejemplo actual
+no se carga automáticamente.
 
-Es un modelo disponible sin configurar proveedores externos. Para usar OmniRoute, cambiá el modelo
-a `omniroute/auto` después de completar la sección de OmniRoute.
+## Plugins y DCP
 
-## Plugins
+- No hay plugins externos declarados en `opencode.jsonc`.
+- No se instala Ponytail como plugin: sus reglas equivalentes al ruleset Lite
+  viven en `AGENTS.md`.
+- DCP (`@tarquinen/opencode-dcp`) **no está activo**. `dcp.jsonc` se conserva
+  únicamente como propuesta documentada e inactiva; su encabezado lo aclara.
+  Mientras `opencode.jsonc` no declare el plugin, OpenCode no descarga ni carga
+  esa configuración.
+- Si en el futuro se decide activar DCP, primero deben revisarse compatibilidad
+  y beneficio en la versión de OpenCode en uso, fijar una versión exacta en
+  `opencode.jsonc` y validar el cambio. No debe presentarse como mejora
+  demostrada sin mediciones.
 
-```jsonc
-"plugins": [
-  "@tarquinen/opencode-dcp@3.2.0"
-]
-```
+## Control de consumo de contexto
 
-- **DCP** (`@tarquinen/opencode-dcp`) soporta la API de plugins V2. Está fijado a una versión
-  exacta y `dcp.jsonc` tiene `autoUpdate: false`.
-- **Ponytail** (`opencode-ponytail@4.7.3`) es V1-only: su implementación no corre en V2. Por eso
-  **no** se instala como plugin y no hay `~/.config/ponytail/config.json` (sería configuración
-  muerta). Su ruleset **Lite** está en `AGENTS.md`, que V2 carga globalmente.
-- No hay plugins duplicados. Si agregás uno, revisá que no repita funciones de DCP.
+La configuración actual aplica límites explícitos, sin afirmar un ahorro de
+tokens medido:
 
-Estado actual: DCP 3.2.0 está declarado una sola vez y cacheado en
-`~/.cache/opencode/npm/@tarquinen/opencode-dcp@3.2.0`. `opencode plugin list`
-lo muestra cuando la configuración desplegada ya fue leída. La caché no se
-versiona. Inventario completo: [inventory.md](inventory.md).
+- `tool_output.max_lines: 1200` y `tool_output.max_bytes: 32768` acotan la
+  salida de las herramientas.
+- `compaction.auto: true`, `compaction.keep.tokens: 12000` y
+  `compaction.buffer: "15%"` habilitan la compactación automática nativa de
+  OpenCode con esos límites.
+- `watcher.ignore` excluye `.git/**`, `node_modules/**`, `dist/**`, `build/**`,
+  `target/**`, `.cache/**`, `.venv/**`, `venv/**`, `__pycache__/**` y `*.log`.
+- `AGENTS.md` promueve inspección dirigida, evitar lecturas redundantes, usar
+  subagentes solo cuando aportan valor y reportar únicamente cambios,
+  verificación y trabajo pendiente.
 
-### DCP
-
-`dcp.jsonc` mantiene:
-
-- poda automática conservadora;
-- protección de los primeros turnos (`turnProtection.turns: 4`);
-- `AGENTS.md` y `.env*` protegidos (no se comprimen ni eliminan);
-- `autoUpdate: false` para que una actualización del plugin no cambie el contexto en silencio.
-
-Para actualizar DCP:
-
-1. Revisá las notas de la nueva versión.
-2. Cambiá la versión en `opencode.jsonc` y, si hace falta, las claves de `dcp.jsonc`.
-3. `opencode plugin list` y probá una sesión.
-
-## Optimización de tokens
-
-La estrategia es explícita y no depende de un plugin incompatible:
-
-- `AGENTS.md` define el modo Ponytail Lite: no abstracciones ni dependencias no pedidas, inspección
-  dirigida, reportes cortos, skills solo cuando hacen falta.
-- `tool_output.max_lines` / `max_bytes` acotan la salida de las herramientas.
-- `compaction.auto` con `keep.tokens` y `buffer` conserva contexto reciente sin crecer sin límite.
-- `watcher.ignore` evita indexar `.git`, `node_modules`, `dist`, `build`, `target` y `.cache`.
-- Los subagentes se usan solo para trabajo independiente que no se puede resolver en una pasada.
+No existen todavía mediciones comparables de consumo de tokens; la presencia de
+estos límites no demuestra por sí sola una reducción cuantificada.
 
 ## Permisos
 
-`opencode.jsonc` pide confirmación para:
+`opencode.jsonc` pide confirmación (`effect: "ask"`) para:
 
 - `git push *`
 - `sudo *`
 - `rm -rf *`
 - acceso a directorios externos (`external_directory`)
 
-Agregá reglas en el mismo array ordenado (`permissions`) si necesitás excepciones. En V2 la última
-regla que coincide gana.
+Agregá reglas en el mismo array ordenado (`permissions`) si necesitás
+excepciones. En V2 la última regla que coincide gana.
 
-## OmniRoute (opcional)
+## Configuración local y runtime fuera de Git
 
-OmniRoute es un gateway local compatible con OpenAI. La plantilla
-`opencode.omniroute.example.jsonc` no está activa.
+No se versionan ni se enlazan con Stow:
 
-Para activarlo:
+- `~/.config/opencode/service.json` (secreto local del servicio).
+- `auth.json`, sesiones, logs, bases de datos y cualquier otro estado local.
+- `~/.cache/opencode/`, `~/.local/share/opencode/` y
+  `~/.local/state/opencode/`.
+- `~/.config/opencode/cli.json`, temas y preferencias de terminal si existen.
+- `~/.config/opencode/skills/`, `references/` y manifiestos creados por
+  scripts opcionales.
+
+En el estado verificado, el directorio activo solo contiene los cuatro enlaces
+gestionados por Stow y `service.json`; no contiene `opencode.json`, `cli.json`
+ni plugins descargados en el repositorio.
+
+## Relación con AI-RAG
+
+AI-RAG es un repositorio Git independiente en `~/Documents/AI-RAG/`. No forma
+parte de la configuración global de OpenCode y no se carga automáticamente en
+el contexto de todos los proyectos. Una integración futura, si aporta valor,
+debe hacerse bajo demanda mediante skills concretas; no se incorporan sus
+reglas a `AGENTS.md` global ni se copia su documentación al repositorio de
+dotfiles.
+
+## OmniRoute (ejemplo no activo)
+
+OmniRoute es un gateway local compatible con OpenAI. El ejemplo está en
+`examples/opencode.omniroute.jsonc` y no está activo.
+
+Para activarlo en el futuro:
 
 1. Levantá el gateway en `http://127.0.0.1:20128/v1`.
-2. Copiá el bloque `providers.omniroute` de la plantilla a `opencode.jsonc`.
+2. Fusioná el bloque `providers.omniroute` del ejemplo en `opencode.jsonc` o en
+   la configuración local que corresponda.
 3. Exportá la clave **solo** en el entorno:
 
    ```bash
@@ -147,31 +143,34 @@ Para activarlo:
    ```
 
    o guardala en un archivo fuera del repo y usá `{file:~/.secrets/omniroute}`.
-4. Cambiá `model` a `omniroute/auto` (o `omniroute/auto/coding`).
-5. `opencode models` para confirmar que aparece el proveedor.
+4. Elegí un modelo de OmniRoute de forma explícita.
+5. Verificá el proveedor cuando el gateway esté disponible.
 
-Nunca escribas la clave en `opencode.jsonc` ni en la plantilla.
+Nunca escribas la clave en `opencode.jsonc` ni en el ejemplo.
 
 ## Addy skills (opcional)
 
 `scripts/install-addy-skills.sh` instala skills de
 <https://github.com/addyosmani/agent-skills> en `~/.config/opencode/skills/`.
+No se ejecutó en esta fase y su salida es local, no versionada.
 
 - Commit fijado: `301b02b12bff98e4688e6984af6556802322bbde`.
-- Por defecto instala un subconjunto curado (spec, planificación, implementación incremental, TDD,
-  debugging, code review, simplificación, frontend, Git, seguridad).
+- Por defecto instala un subconjunto curado (spec, planificación,
+  implementación incremental, TDD, debugging, code review, simplificación,
+  frontend, Git, seguridad).
 - `--all` instala las 25 skills.
 - `--skill <id>` agrega una puntual.
 - `--list` lista las disponibles en el commit fijado.
-- Las skills referencian `../../references`, por eso el script copia `references/` a
-  `~/.config/opencode/references/`.
-- Mantiene un manifiesto (`~/.config/opencode/skills/.addy-skills`) y solo reemplaza lo que él
-  mismo instaló.
-- **No** copia el `AGENTS.md` del repo de Addy: ese archivo configura el desarrollo de ese repo,
-  no tu entorno.
+- Las skills referencian `../../references`, por eso el script copia
+  `references/` a `~/.config/opencode/references/`.
+- Mantiene un manifiesto (`~/.config/opencode/skills/.addy-skills`) y solo
+  reemplaza lo que él mismo instaló.
+- **No** copia el `AGENTS.md` del repo de Addy: ese archivo configura el
+  desarrollo de ese repo, no tu entorno.
 
-Las skills se anuncian por ID y descripción y se cargan bajo demanda, así que no inflan el
-contexto hasta que se usan.
+Las skills se anuncian por ID y descripción y se cargan bajo demanda, así que no
+inflan el contexto hasta que se usan. No deben confundirse con configuración
+versionada de este repositorio.
 
 ## Graphify (opcional)
 
@@ -183,33 +182,45 @@ contexto hasta que se usan.
 ./scripts/install-graphify.sh --configure ~/proyecto
 ```
 
-`--configure` ejecuta `graphify install --platform opencode` **solo** en el directorio indicado.
-Graphify escribe instrucciones en el proyecto; el script no toca el `AGENTS.md` global ni lo activa
-en todos los proyectos.
+`--configure` ejecuta `graphify install --platform opencode` **solo** en el
+directorio indicado. Graphify escribe instrucciones en el proyecto; el script no
+toca el `AGENTS.md` global ni lo activa en todos los proyectos.
+
+## Paquete legado
+
+`~/dotfiles/opencode/.config/opencode/` es la configuración histórica anterior,
+conservada como legado **no activo**. No se despliega, no se copian archivos
+desde allí y no debe modificarse ni eliminarse sin una tarea posterior
+autorizada. La ubicación vigente es `~/dotfiles/.config/opencode/`.
 
 ## Verificación
 
 ```bash
 cd ~/dotfiles
-./scripts/verify.sh --repo    # antes de desplegar
-./scripts/verify.sh           # con el despliegue hecho
+opencode --version
+find .config/opencode -type f -printf '%p\n' | sort
+find "$HOME/.config/opencode" -maxdepth 2 -type l -printf '%p -> %l\n' | sort
 opencode plugin list
-opencode debug config
 ```
 
-`verify.sh` parsea los JSONC, revisa que el repo no tenga secretos, comprueba la
-convivencia con la base de Omarchy y, en modo desplegado, que DCP sea visible.
-`opencode debug config` muestra las fuentes de configuración que el servicio
-está usando.
+Para inspeccionar la configuración resuelta sin iniciar una sesión de modelo
+pueden usarse `opencode debug config` y `opencode debug agents`. Para pruebas
+aisladas, usá un `HOME` y directorios XDG temporales para no tocar el estado
+local ni el `service.json` real. `scripts/verify.sh` y `scripts/test.sh` usan
+las rutas centralizadas (`home/` y `.config/`) y prueban el despliegue en un
+`HOME` temporal sin tocar el estado real.
 
 ## Problemas frecuentes
 
 | Síntoma | Solución |
 |---|---|
-| `opencode: command not found` | En Omarchy revisá `mise which opencode`; en Arch puro `sudo pacman -S opencode`. Abrí una shell nueva o `source ~/.bashrc`. |
-| El plugin no aparece | Iniciá OpenCode una vez (`opencode`), luego `opencode plugin list`. Revisá la red. |
-| DCP no poda nada | Verificá `dcp.jsonc` y que el plugin figure en `plugins`; `opencode plugin list`. |
-| Error de JSONC | `./scripts/verify.sh`; los comentarios y comas finales son válidos, pero el resto debe ser JSON. |
-| Cambié `opencode.jsonc` y no pasa nada | OpenCode recarga solo; si no, `/reload` o `opencode service restart`. |
-| OmniRoute no aparece | El gateway debe estar en `127.0.0.1:20128`, con el bloque `providers` activo y la clave exportada. |
+| `opencode: command not found` | Revisá que `~/.opencode/bin` esté en `PATH` o que el paquete esté instalado según el entorno. Abrí una shell nueva. |
+| No aparece ningún plugin | Es el estado esperado: no hay plugins externos declarados y DCP está inactivo. |
+| DCP no poda nada | Es el estado esperado mientras `dcp.jsonc` sea solo una propuesta inactiva. No lo actives sin decisión y mediciones. |
+| Error de JSONC | Revisá comas, comentarios y comillas; las pruebas aisladas de configuración pueden hacerse con OpenCode en un entorno XDG temporal. |
+| Cambié `opencode.jsonc` y no pasa nada | OpenCode recarga la configuración; si no, usá `/reload` o reiniciá el servicio según tu instalación. |
+| OmniRoute no aparece | El ejemplo no está activo; requiere gateway local, bloque `providers`, clave exportada y modelo elegido explícitamente. |
 | Se filtró una clave | Rotala, sacala del archivo y recordá que borrarla del commit no la borra del historial. |
+
+Inventario de estado local y versionado: [inventory.md](inventory.md).
+Despliegue y protección de archivos locales: [stow.md](stow.md).

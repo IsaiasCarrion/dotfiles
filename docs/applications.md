@@ -1,120 +1,91 @@
-# Aplicaciones
+# Aplicaciones y paquetes
 
-Ghostty, OpenCode y Obsidian están en `packages/apps.txt` y se instalan desde
-los **repositorios oficiales** de Arch. Zed es **opcional**: está en
-`packages/optional.txt` y solo se instala con `--with-optional` (o a mano con
-`pacman`). No hay instaladores remotos, AppImages administrados ni paquetes
-Flatpak obligatorios.
+Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
+[architecture.md](architecture.md). Estado real: [inventory.md](inventory.md).
 
-Omarchy ya trae **Obsidian**, **Ghostty**, **OpenCode** y el CLI de GitHub.
-En Omarchy 4.6+ se instalan como paquetes pacman; versiones anteriores los
-proveían mediante mise (`/etc/mise/conf.d/omarchy-tools.toml`). El instalador
-omite cualquier paquete que ya esté instalado o que mise provea; los manifiestos
-lo conservan para instalaciones de Arch puro y CachyOS. Zed no forma parte de la
-imagen base y no es necesario para ninguna configuración de este repositorio;
-si falta, `verify.sh` lo informa pero no marca un fallo.
+## Manifiestos
 
-## Ghostty
+Los paquetes se declaran en `packages/` y se instalan sólo si faltan:
 
-- Paquete: `ghostty` (`extra`).
-- La configuración y el tema son **de Omarchy**: `~/.config/ghostty/config` y
-  `~/.local/state/omarchy/current/theme/ghostty.conf`.
-- Este repo **no** versiona ni enlaza Ghostty. Las preferencias personales
-  opcionales se aplican con `scripts/ghostty-personal.sh`; ver
-  [ghostty.md](ghostty.md).
+- `packages/base.txt`: `stow`, `git`, `curl`, `jq`, `7zip`, `unzip`, `zsh`.
+- `packages/common.txt`: `bash-completion`, `ripgrep`, `fzf`, `fd`, `bat`,
+  `eza`, `zoxide`, `starship`, `tmux`, `neovim`, `tree`, `python`,
+  `git-delta`, `github-cli`, `uv`, `mise`, `rust`, `podman`,
+  `git-filter-repo`.
+- `packages/apps.txt`: `ghostty`, `opencode`, `obsidian`.
+- `packages/optional.txt`: `zed`, `go`, `obs-studio`.
 
-```bash
-ghostty --version
-ghostty +validate-config
-```
+Los paquetes solicitados para el entorno (`mise`, `uv`, `tmux`, `neovim`,
+`git-delta`, `rust`, `podman`, `git-filter-repo`, `zsh`, `starship`, `zoxide`,
+`fzf`, `git`, `ghostty` y `stow`) están declarados en los manifiestos y
+disponibles en los repositorios oficiales configurados. `scripts/test.sh`
+comprueba ambos hechos con `pacman`.
 
-## Zed
+## Instalador integral
 
-- Paquete: `zed` (`extra`), opcional (`packages/optional.txt`). En este equipo
-  **no está instalado** actualmente y `verify.sh` lo informa como opcional.
-- Se instala con `./scripts/install-packages.sh --with-optional` o
-  `sudo pacman -S zed` (o `./bootstrap.sh --with-optional`).
-- Datos personales: `~/.config/zed/` y `~/.local/share/zed/` **no se tocan**.
-- El repositorio no versiona configuración de Zed; si más adelante querés
-  administrarla, creá un paquete Stow aparte después de revisar que no tenga
-  claves ni rutas privadas.
+`./install` es la entrada recomendada y no requiere ejecutar manualmente una
+colección de scripts:
 
 ```bash
-zeditor --version
+./install --help
+./install --dry-run
+./install
+./install --with-hypr
 ```
 
-En Arch el paquete `zed` instala `/usr/bin/zeditor`; `~/.bashrc` crea el alias
-`zed` solo si ese nombre no existe. Omarchy define `EDITOR` con
-`omarchy-launch-editor --inline`, que abre el editor configurado en Omarchy.
+Fases reales:
 
-## OpenCode
+1. Detecta Arch Linux o derivado compatible mediante `/etc/os-release` y
+   comprueba `pacman`.
+2. Calcula los paquetes faltantes de `base.txt`, `common.txt` y `apps.txt` y
+   valida su disponibilidad con `pacman -Si`.
+3. Si faltan paquetes, explica que `pacman -Syu` actualiza el sistema completo
+   y pide confirmación antes de ejecutarlo; luego instala los faltantes con
+   `sudo pacman -S --needed -- ...`. No usa `--noconfirm` ni AUR. Si Pacman
+   falla, detiene el flujo antes del despliegue.
+4. Respalda conflictos de `$HOME` mediante `deploy-dotfiles.sh --backup-only`.
+5. Prepara directorios locales sin inventar ni sobrescribir archivos privados.
+6. Despliega `home` y `.config` con GNU Stow; `hypr` sólo con `--with-hypr`.
+7. Ejecuta `scripts/verify.sh` (o `--repo` en `--dry-run`).
 
-- Paquete: `opencode` (`extra`, V2). En este equipo está instalado por pacman;
-  si una versión de Omarchy lo provee por mise, el instalador no lo duplica.
-- Configuración del repo: `opencode/.config/opencode/*.jsonc` y `AGENTS.md`.
-- Omarchy aporta `~/.config/opencode/opencode.json` y `cli.json`; el repo se
-  fusiona sobre ellos sin reemplazarlos. Detalle: [opencode.md](opencode.md).
+El instalador es idempotente: omite paquetes instalados y enlaces ya correctos.
+`./bootstrap.sh` y `scripts/deploy-dotfiles.sh` conservan su comportamiento de
+simulación por defecto. `scripts/install-packages.sh` sigue disponible como
+instalador manual de paquetes; tampoco usa `--noconfirm`.
 
-```bash
-opencode --version
-opencode plugin list
-```
+## Aplicaciones principales
 
-## Obsidian
-
-- Paquete: `obsidian` (`extra`); ya viene en Omarchy.
-- Datos personales y vaults: no los crea, mueve ni modifica este repositorio.
-
-```bash
-obsidian --version
-```
-
-## OBS Studio (opcional)
-
-`obs-studio` está en `packages/optional.txt` y solo se instala con:
-
-```bash
-./bootstrap.sh --with-optional
-# o
-./scripts/install-packages.sh --with-optional
-```
-
-## Contenedores
-
-Omarchy instala Docker por defecto. Este repositorio **no** lo reinstala, no lo
-habilita y no agrega al usuario al grupo `docker` (equivale a root). Si preferís
-Podman rootless:
-
-```bash
-./scripts/install-packages.sh --with-optional   # incluye podman
-podman info
-```
-
-No hay un script de instalación de Docker en el repo: sería redundante en
-Omarchy.
-
-## NetBird (opcional, AUR)
-
-NetBird no está en los repositorios oficiales:
-
-```bash
-./scripts/install-netbird.sh --dry-run
-./scripts/install-netbird.sh
-```
-
-Omarchy incluye `yay`; el script detecta `paru`/`yay` y no instala un helper.
-Nunca ejecuta `netbird up` ni maneja setup keys.
-
-## Resumen
-
-| Aplicación | Integración | Instalación | Actualización |
+| Aplicación | Paquete | Configuración en el repo | Notas |
 |---|---|---|---|
-| Ghostty | Omarchy (tema/config) | `apps.txt` solo si falta | `omarchy update` |
-| Zed | Opcional (sin config del repo) | `--with-optional` o `pacman -S zed` | `omarchy update` |
-| OpenCode | Repo + base de Omarchy | pacman o mise (`apps.txt`) | `omarchy update` |
-| Obsidian | Omarchy | `apps.txt` solo si falta | `omarchy update` |
-| OBS Studio | Opcional | `--with-optional` | `omarchy update` |
-| Podman | Opcional | `--with-optional` | `omarchy update` |
-| NetBird | Opcional AUR | `install-netbird.sh` | `install-netbird.sh --update` |
+| Ghostty | `ghostty` | `.config/ghostty/config.ghostty` | Terminal; tema local `dankcolors` fuera del repo |
+| Zsh | `zsh` | `home/.zshenv`, `.zprofile`, `.zshrc`, `.config/zsh/` | Shell interactivo modular |
+| Starship | `starship` | `.config/starship.toml` | Prompt; inicialización condicional en Zsh |
+| Zoxide | `zoxide` | sin archivo propio | Base en `$XDG_DATA_HOME` |
+| fzf | `fzf` | sin archivo propio | Integración condicional con TTY |
+| Git | `git` | `home/.gitconfig`, `home/.gitignore_global` | Identidad privada en `~/.gitconfig.local` |
+| delta | `git-delta` | `.config/git/delta.gitconfig` | Opcional; se omite si `delta` no existe |
+| OpenCode | `opencode` | `.config/opencode/` | Runtime y `service.json` fuera del repo |
+| Obsidian | `obsidian` | sin configuración versionada | Instalable desde `apps.txt` |
 
-Inventario de paquetes, plugins y estado local: [inventory.md](inventory.md).
+## Herramientas opcionales
+
+- **Zed** (`zed`): opcional en `packages/optional.txt`.
+- **Go y Rust**: toolchains opcionales (`go`, `rust`).
+- **Podman**: runtime de contenedores sin root.
+- **OBS Studio** (`obs-studio`): aplicación creativa opcional.
+- **Docker**: si está instalado, queda fuera del repositorio; no se habilita ni
+  configura automáticamente.
+- **NetBird**: instalador AUR separado (`scripts/install-netbird.sh`), nunca
+  ejecutado por el bootstrap.
+- **Graphify**: instalador opcional con uv/pipx
+  (`scripts/install-graphify.sh`).
+- **Skills de Addy**: instalador opcional con commit fijado
+  (`scripts/install-addy-skills.sh`).
+
+## Actualizaciones
+
+Las actualizaciones completas del sistema usan `sudo pacman -Syu`. `./install`
+puede solicitarla explícitamente cuando faltan paquetes, explica que actualiza
+todo el sistema y requiere confirmación; nunca usa `--noconfirm`, no instala
+desde AUR y no se ejecuta durante las pruebas. El shell de login queda fuera
+del instalador.

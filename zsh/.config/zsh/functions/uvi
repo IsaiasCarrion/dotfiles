@@ -1,2 +1,0 @@
-emulate -L zsh
-_uv_run install "$@"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# bootstrap.sh — one-command restore for this Omarchy desktop.
-# The real work lives in scripts/; this wrapper only keeps the entry point tidy.
+# bootstrap.sh — restauración en un comando para este entorno Arch Linux.
+# El trabajo real vive en scripts/; este envoltorio solo mantiene el punto de entrada.
 
 set -Eeuo pipefail
 

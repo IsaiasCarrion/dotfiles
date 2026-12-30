@@ -1,12 +1,13 @@
-# Bootstrap/runtime dependencies (Arch/Omarchy official repositories).
-# One package per line. Comments and blank lines are ignored.
-# Installed only when missing; already-installed packages are never touched.
+# Dependencias de bootstrap/runtime (repositorios oficiales de Arch Linux).
+# Un paquete por línea. Se ignoran comentarios y líneas vacías.
+# Solo se instalan los faltantes; los ya instalados no se tocan.
 #
-# Omarchy already provides bash, git, curl, tar, gzip, unzip, findutils,
-# util-linux, sudo and ca-certificates. They are not repeated here on purpose.
-# stow is the only real prerequisite this repository adds to a stock Omarchy.
+# Se asume una base Arch con bash, curl, tar, gzip, unzip, findutils,
+# util-linux, sudo y ca-certificates. stow es el prerrequisito propio de este
+# repositorio y git se declara explícitamente para Git y su mantenimiento.
 
 stow
+git
 curl
 jq
 7zip

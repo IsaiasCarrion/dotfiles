@@ -1,6 +1,0 @@
-# Copiar a ~/.config/zsh/local.zsh (no versionado).
-#
-# Ejemplos:
-# export WORK_DIR="$HOME/Work"
-# alias work='cd "$HOME/Work"'
-# source "$HOME/.config/zsh/private.zsh"

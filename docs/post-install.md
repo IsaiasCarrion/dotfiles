@@ -1,161 +1,94 @@
-# Omarchy: post-instalación
+# Arch Linux: post-instalación
 
-Este documento cubre lo que ocurre **después** de instalar Omarchy y antes de
-considerar el equipo listo. El bootstrap normal (`./bootstrap.sh`) resuelve las
-dependencias personales; los módulos opcionales se ejecutan a mano y son
-idempotentes.
+Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
+[architecture.md](architecture.md). Reinstalación completa:
+[reinstall.md](reinstall.md).
 
-Omarchy administra el escritorio, los temas, Bash, Starship y Ghostty. Este
-repositorio no los reinstala ni los reconfigura.
+Este documento cubre tareas manuales posteriores a una instalación base de
+Arch Linux. `./install` resuelve paquetes faltantes, respaldo de conflictos,
+preparación local, enlaces Stow y validación; no administra el escritorio ni
+los servicios del sistema.
 
 ## Actualizaciones
 
 ```bash
-omarchy update        # o: sudo pacman -Syu
+sudo pacman -Syu
 ```
 
-No se ejecutan actualizaciones automáticas ni se reinicia el sistema desde el
-repositorio. Si `pacman` falla por una base de datos vieja durante el bootstrap:
-
-```bash
-omarchy update
-./bootstrap.sh
-```
+No se ejecutan actualizaciones automáticas ni reinicios desde el repositorio.
+Si `pacman` falla por una base de datos vieja durante el bootstrap, actualizar
+primero y reintentar.
 
 ## Firmware (fwupd, opcional)
-
-`fwupd` no está en el manifiesto por defecto. Si lo usás:
 
 ```bash
 sudo pacman -S fwupd
 fwupdmgr --version
 sudo fwupdmgr refresh --force
 sudo fwupdmgr get-updates
-sudo fwupdmgr update        # aplica firmware; puede requerir reinicio
+sudo fwupdmgr update
 ```
 
-No se aplican actualizaciones de firmware automáticamente.
+Las actualizaciones de firmware pueden requerir reinicio y no se aplican
+automáticamente.
 
-## Secure Boot y NVIDIA
+## Drivers NVIDIA
 
-Diagnóstico de solo lectura:
+Si el equipo tiene GPU NVIDIA, instalar los paquetes adecuados para el kernel
+en uso y verificar el módulo:
 
 ```bash
-mokutil --sb-state
-lspci -k | grep -iA3 -E 'vga|3d|display'
-nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
-pacman -Qq | grep -E '(^|-)nvidia(-|$)'
+lspci -k | grep -A3 -iE 'vga|3d'
+nvidia-smi
+./scripts/diagnose-system.sh
 ```
 
-- `nvidia-smi` respondiendo es la evidencia principal de un driver **activo**.
-  `/sys/module/nvidia` y `lspci -k` son respaldos válidos.
-- Omarchy instala los drivers NVIDIA según el hardware; este repositorio no
-  instala ni firma módulos.
-- Si Secure Boot está deshabilitado, no se modifica: es una decisión de firmware.
+No se instalan drivers desde el repositorio.
 
-## Flatpak (opcional)
+## Docker (opcional)
 
-El bootstrap no instala Flatpak ni Flathub. Si lo querés para aplicaciones que no
-están en los repositorios oficiales:
+Si se usa Docker:
 
 ```bash
-sudo pacman -S flatpak
-flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install flathub <app>
+sudo pacman -S docker
+sudo systemctl enable --now docker
 ```
 
-Ninguna configuración del repositorio depende de Flatpak.
-
-## AppImage y FUSE
-
-```bash
-ls -l /dev/fuse
-pacman -Q fuse2 fuse3 2>/dev/null
-```
-
-Si un AppImage no arranca:
-
-```bash
-chmod +x archivo.AppImage
-./archivo.AppImage --extract-and-run
-```
-
-`fuse2` suele ser el paquete que necesitan los AppImages. Instalalo solo si usás
-AppImages: `sudo pacman -S fuse2`.
-
-## Contenedores
-
-Omarchy instala Docker por defecto y **no** es tarea de este repo habilitarlo ni
-agregar al usuario al grupo `docker` (equivale a root). Para trabajo rootless:
-
-```bash
-./scripts/install-packages.sh --with-optional   # incluye podman
-podman info
-```
-
-## SSH y GitHub
-
-```bash
-systemctl is-active sshd
-ssh -V
-gh auth status
-```
-
-- `sshd` no se habilita automáticamente.
-- Omarchy provee `gh` a través de mise; la única acción manual esperada es
-  `gh auth login`.
-- Las claves y `~/.ssh/config` son locales y no se versionan.
-
-## NetBird, CIFS y SMB
-
-NetBird (opcional, AUR):
-
-```bash
-./scripts/install-netbird.sh --dry-run
-./scripts/install-netbird.sh
-sudo netbird up          # unirse a una red es una acción manual
-```
-
-Omarchy incluye `yay`; el script detecta `paru`/`yay`, no instala el helper, no
-maneja setup keys y no ejecuta `netbird up`.
-
-Utilidades SMB (opcionales):
-
-```bash
-sudo pacman -S cifs-utils smbclient
-command -v mount.cifs smbclient
-```
+El repositorio no habilita ni modifica servicios. Podman también está
+disponible como paquete opcional en `packages/optional.txt`.
 
 ## Bluetooth
 
 ```bash
-rfkill list bluetooth
-bluetoothctl list
+sudo pacman -S bluez bluez-utils
+sudo systemctl enable --now bluetooth
 ```
 
-Omarchy ya incluye `bluez`, `bluez-utils` y el servicio de Bluetooth.
+## Shell y Ghostty
 
-## Diagnóstico integral (solo lectura)
+- El shell de login se configura fuera de este repositorio.
+- Ghostty usa `.config/ghostty/config.ghostty` y un tema local
+  `~/.config/ghostty/themes/dankcolors`.
+- Verificar con `ghostty +validate-config`.
+
+## GitHub CLI
 
 ```bash
-./scripts/diagnose-system.sh
+gh auth login
+gh auth status
 ```
 
-Revisa Omarchy, Hyprland, tema, actualizaciones/reinicio, firmware, Secure Boot,
-NVIDIA, Flatpak, FUSE, contenedores, SSH/GitHub, NetBird/CIFS, Bluetooth, shell
-y aplicaciones administradas. No instala, habilita ni edita nada.
+El helper de credenciales de Git usa `gh` cuando está instalado y autenticado.
 
-## Resumen de módulos
+## Verificación final
 
-| Módulo | Comando | ¿Bootstrap normal? |
-|---|---|---|
-| Paquetes base, CLI y apps | `install-packages.sh` | Sí |
-| Stow | `deploy-dotfiles.sh` | Sí |
-| Verificación | `verify.sh` | Sí |
-| Pruebas seguras | `test.sh` | No (solo lectura/HOMEs temporales) |
-| Diagnóstico | `diagnose-system.sh` | No (solo lectura) |
-| Preferencias Ghostty | `ghostty-personal.sh` | No |
-| Podman/Go/Rust/OBS | `--with-optional` | No |
-| NetBird (AUR) | `install-netbird.sh` | No |
-| Addy skills | `install-addy-skills.sh` | No |
-| Graphify | `install-graphify.sh` | No |
+```bash
+cd ~/dotfiles
+./scripts/test.sh
+./scripts/verify.sh --repo
+./scripts/verify.sh
+```
+
+Revisar también el informe de `./scripts/diagnose-system.sh` y confirmar que
+los archivos privados (`~/.gitconfig.local`, `~/.config/zsh/local.zsh`,
+`~/.config/opencode/service.json`) siguen fuera del repositorio.

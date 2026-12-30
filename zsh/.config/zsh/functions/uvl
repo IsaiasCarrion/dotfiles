@@ -1,2 +1,0 @@
-emulate -L zsh
-uv tool list

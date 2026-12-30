@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# scripts/diagnose-system.sh — read-only Omarchy/Arch diagnostics.
+# scripts/diagnose-system.sh — diagnóstico de solo lectura para Arch Linux.
 #
-# Reports Omarchy, Hyprland, theme, packages, updates, kernel/reboot, firmware,
-# Secure Boot, NVIDIA, Flatpak, FUSE/AppImage, containers, SSH/GitHub,
-# NetBird/CIFS, Bluetooth, the login shell and the managed applications.
-# It never installs, enables or edits anything.
+# Informa sistema, escritorio, actualizaciones, kernel/reinicio, firmware,
+# Secure Boot, NVIDIA, Flatpak, FUSE/AppImage, contenedores, SSH/GitHub,
+# NetBird/CIFS, Bluetooth, shell de login y aplicaciones administradas.
+# Nunca instala, habilita ni edita nada.
 
-# The a && ok || warn pattern is intentional in this read-only report.
+# El patrón a && ok || warn es intencional en este informe de solo lectura.
 # shellcheck disable=SC2015
 
 # shellcheck disable=SC1091
@@ -14,26 +14,26 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 usage() {
     cat <<'EOF'
-Usage: scripts/diagnose-system.sh [options]
+Uso: scripts/diagnose-system.sh [opciones]
 
-Options:
-  -h, --help  Show this help.
+Opciones:
+  -h, --help  Mostrar esta ayuda.
 
-The script only reads the system. It may query package metadata over the
-network, but it does not change packages, services or configuration.
+El script solo lee el sistema. Puede consultar metadatos de paquetes por red,
+pero no cambia paquetes, servicios ni configuración.
 EOF
 }
 
 while (($#)); do
     case "$1" in
         -h|--help) usage; exit 0 ;;
-        *) die "Unknown option: $1" ;;
+        *) die "Opción desconocida: $1" ;;
     esac
     shift
 done
 
 ok()    { printf '  [ok]   %s\n' "$*"; }
-warnc() { printf '  [warn] %s\n' "$*"; }
+warnc() { printf '  [aviso] %s\n' "$*"; }
 note()  { printf '  [info] %s\n' "$*"; }
 section() { printf '\n== %s ==\n' "$*"; }
 
@@ -41,27 +41,20 @@ main() {
     require_arch
 
     section "Sistema"
-    note "$(os_release_field PRETTY_NAME || echo 'unknown')"
+    note "$(os_release_field PRETTY_NAME || echo 'desconocido')"
     note "kernel: $(uname -r) ($(uname -m))"
     note "$(pacman --version | grep -m1 . || true)"
-    note "installed packages: $(pacman -Qq | wc -l)"
+    note "paquetes instalados: $(pacman -Qq | wc -l)"
 
-    section "Omarchy y escritorio"
-    if is_omarchy; then
-        ok "Omarchy $(omarchy_version)"
-        note "session: ${XDG_CURRENT_DESKTOP:-unknown} / ${XDG_SESSION_TYPE:-unknown}"
-        if [[ -r "$HOME/.local/state/omarchy/current/theme/ghostty.conf" ]]; then
-            ok "Omarchy theme file for Ghostty is present."
-        else
-            warnc "Omarchy theme file for Ghostty is missing."
-        fi
-        if have hyprctl; then
-            note "Hyprland: $(hyprctl version 2>/dev/null | head -n1 || true)"
-        fi
-        note "Packages managed by Omarchy; this repository does not reinstall them."
-    else
-        note "This is not an Omarchy system."
+    section "Escritorio y sesión"
+    note "sesión: ${XDG_CURRENT_DESKTOP:-desconocida} / ${XDG_SESSION_TYPE:-desconocido}"
+    if have hyprctl; then
+        note "Hyprland: $(hyprctl version 2>/dev/null | head -n1 || true)"
     fi
+    if have niri; then
+        note "Niri: $(niri --version 2>/dev/null | head -n1 || true)"
+    fi
+    note "El escritorio y sus archivos generados están fuera de este repositorio."
 
     section "Actualizaciones y reinicio"
     local updates
@@ -71,34 +64,34 @@ main() {
         updates="$( { pacman -Qu 2>/dev/null || true; } | wc -l )"
     fi
     if (( updates > 0 )); then
-        warnc "$updates package update(s) available (run: sudo pacman -Syu)"
+        warnc "$updates actualización(es) de paquetes disponibles (ejecutá: sudo pacman -Syu)"
     else
-        ok "No package updates reported."
+        ok "No se informan actualizaciones de paquetes."
     fi
 
     local running newest
     running="$(uname -r)"
     newest="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V | tail -n1)"
     if [[ -n "$newest" && "$running" != "$newest" ]]; then
-        warnc "Running kernel $running differs from the newest installed kernel $newest."
+        warnc "El kernel activo $running difiere del último instalado $newest."
     else
-        ok "No pending kernel reboot detected."
+        ok "No se detecta un reinicio pendiente por kernel."
     fi
 
     section "Firmware (fwupd)"
     if pkg_installed fwupd; then
         ok "fwupd: $(fwupdmgr --version 2>/dev/null | awk '/org.freedesktop.fwupd/{print $NF; exit}')"
-        systemctl is-active fwupd >/dev/null 2>&1 && ok "fwupd service active." || note "fwupd service is not active."
-        note "Check updates manually: sudo fwupdmgr refresh --force && sudo fwupdmgr get-updates"
+        systemctl is-active fwupd >/dev/null 2>&1 && ok "Servicio fwupd activo." || note "Servicio fwupd inactivo."
+        note "Revisar actualizaciones manualmente: sudo fwupdmgr refresh --force && sudo fwupdmgr get-updates"
     else
-        note "fwupd is not installed (optional)."
+        note "fwupd no está instalado (opcional)."
     fi
 
     section "Secure Boot y NVIDIA"
     if have mokutil; then
         note "$(mokutil --sb-state 2>&1 | head -n1)"
     else
-        note "mokutil not installed (optional); cannot read Secure Boot state."
+        note "mokutil no está instalado (opcional); no se puede leer el estado de Secure Boot."
     fi
 
     local nvidia_gpu="" nvidia_smi="" nvidia_pkgs="" nvidia_module=0 nvidia_lspci=0
@@ -118,145 +111,150 @@ main() {
 
     if [[ -n "$nvidia_gpu" || -n "$nvidia_smi" ]]; then
         if [[ -n "$nvidia_gpu" ]]; then
-            note "NVIDIA GPU: $(cut -d: -f3 <<<"$nvidia_gpu" | sed 's/^ //')"
+            note "GPU NVIDIA: $(cut -d: -f3 <<<"$nvidia_gpu" | sed 's/^ //')"
         else
-            note "NVIDIA GPU: ${nvidia_smi%%,*}"
+            note "GPU NVIDIA: ${nvidia_smi%%,*}"
         fi
 
-        # Active driver: nvidia-smi is the strongest signal; the sysfs module
-        # and lspci are fallbacks when the userspace tool is unavailable.
         if [[ -n "$nvidia_smi" ]]; then
-            ok "NVIDIA driver active: $nvidia_smi"
+            ok "Driver NVIDIA activo: $nvidia_smi"
         elif (( nvidia_module )); then
-            ok "nvidia kernel module active (/sys/module/nvidia)."
+            ok "Módulo de kernel nvidia activo (/sys/module/nvidia)."
         elif (( nvidia_lspci )); then
-            warnc "lspci reports 'Kernel driver in use: nvidia', but nvidia-smi did not respond."
+            warnc "lspci informa 'Kernel driver in use: nvidia', pero nvidia-smi no respondió."
         else
-            warnc "NVIDIA GPU present but no active NVIDIA driver."
+            warnc "Hay GPU NVIDIA pero no se detecta un driver NVIDIA activo."
         fi
 
         if [[ -n "$nvidia_pkgs" ]]; then
-            note "NVIDIA packages installed: $nvidia_pkgs"
+            note "Paquetes NVIDIA instalados: $nvidia_pkgs"
         else
-            note "No NVIDIA packages detected in pacman."
+            note "No se detectaron paquetes NVIDIA en pacman."
         fi
     else
         if ! have lspci; then
-            note "lspci not available (optional pciutils); cannot detect an NVIDIA GPU."
+            note "lspci no está disponible (pciutils opcional); no se puede detectar GPU NVIDIA."
         else
-            note "No NVIDIA GPU detected."
+            note "No se detectó GPU NVIDIA."
         fi
     fi
 
     section "Flatpak y AppImage"
     if have flatpak; then
         ok "Flatpak: $(flatpak --version 2>/dev/null)"
-        note "$(flatpak list --app --columns=application 2>/dev/null | wc -l) Flatpak application(s) installed."
+        note "$(flatpak list --app --columns=application 2>/dev/null | wc -l) aplicación(es) Flatpak instaladas."
     else
-        note "Flatpak is not installed (optional)."
+        note "Flatpak no está instalado (opcional)."
     fi
-    [[ -e /dev/fuse ]] && ok "/dev/fuse present." || warnc "/dev/fuse is missing; AppImages will not launch."
+    [[ -e /dev/fuse ]] && ok "/dev/fuse presente." || warnc "Falta /dev/fuse; las AppImage no se iniciarán."
     for p in fuse2 fuse3; do
-        pkg_installed "$p" && ok "$p installed." || note "$p not installed."
+        pkg_installed "$p" && ok "$p instalado." || note "$p no instalado."
     done
     local appimages
     appimages="$( { find "$HOME/Applications" -maxdepth 1 -name '*.AppImage' -type f 2>/dev/null || true; } | wc -l )"
-    note "$appimages AppImage(s) in ~/Applications."
+    note "$appimages AppImage(s) en ~/Applications."
 
     section "Contenedores"
     if pkg_installed podman; then
         ok "Podman: $(podman --version 2>/dev/null)"
     else
-        note "Podman is not installed."
+        note "Podman no está instalado."
     fi
     if pkg_installed docker; then
         note "Docker: $(docker --version 2>/dev/null)"
-        systemctl is-active docker >/dev/null 2>&1 && ok "docker service active." || note "docker service not active."
+        systemctl is-active docker >/dev/null 2>&1 && ok "Servicio docker activo." || note "Servicio docker inactivo."
     else
-        note "Docker is not installed (optional)."
+        note "Docker no está instalado (opcional)."
     fi
 
     section "SSH y GitHub"
     if systemctl is-active sshd >/dev/null 2>&1; then
-        warnc "sshd is active; confirm that remote access is intended."
+        warnc "sshd está activo; confirmá que el acceso remoto sea intencional."
     else
-        ok "sshd is inactive."
+        ok "sshd está inactivo."
     fi
-    [[ -f /etc/ssh/ssh_host_ed25519_key ]] && note "SSH host keys exist." || note "No SSH host keys generated (normal if sshd never ran)."
+    [[ -f /etc/ssh/ssh_host_ed25519_key ]] && note "Existen claves de host SSH." || note "No hay claves de host SSH (normal si sshd nunca se ejecutó)."
     if have gh; then
         gh auth status 2>&1 | sed 's/^/    /' || true
     else
-        note "GitHub CLI (gh) is not installed."
+        note "GitHub CLI (gh) no está instalado."
     fi
 
     section "NetBird, CIFS y SMB"
     if have netbird; then
         ok "NetBird: $(netbird version 2>/dev/null | head -n1)"
-        netbird status >/dev/null 2>&1 && note "NetBird daemon reachable." || note "NetBird installed but not connected."
+        netbird status >/dev/null 2>&1 && note "Daemon de NetBird accesible." || note "NetBird instalado pero sin conexión."
     else
-        note "NetBird is not installed (optional)."
+        note "NetBird no está instalado (opcional)."
     fi
-    have mount.cifs && ok "mount.cifs available." || note "mount.cifs not available (optional cifs-utils)."
-    have smbclient && ok "smbclient available." || note "smbclient not available (optional smbclient)."
+    have mount.cifs && ok "mount.cifs disponible." || note "mount.cifs no disponible (cifs-utils opcional)."
+    have smbclient && ok "smbclient disponible." || note "smbclient no disponible (opcional)."
 
     section "Bluetooth"
     if pkg_installed bluez; then
-        systemctl is-active bluetooth >/dev/null 2>&1 && ok "bluetooth service active." || warnc "bluetooth service is not active."
+        systemctl is-active bluetooth >/dev/null 2>&1 && ok "Servicio bluetooth activo." || warnc "Servicio bluetooth inactivo."
         if have rfkill; then
-            note "rfkill: $(rfkill list bluetooth 2>/dev/null | tr '\n' ' ' || echo 'no adapter reported')"
+            note "rfkill: $(rfkill list bluetooth 2>/dev/null | tr '\n' ' ' || echo 'sin adaptador')"
         fi
         if have bluetoothctl; then
-            note "Controllers: $(bluetoothctl list 2>/dev/null | tr '\n' ' ' || echo 'none')"
+            note "Controladores: $(bluetoothctl list 2>/dev/null | tr '\n' ' ' || echo 'ninguno')"
         fi
     else
-        note "bluez is not installed (optional)."
+        note "bluez no está instalado (opcional)."
     fi
 
     section "Shell"
-    local user login_shell ghostty_cmd ghostty_name
+    local user login_shell ghostty_cmd ghostty_name shell_base
     user="$(id -un)"
     login_shell="$(getent passwd "$user" | cut -d: -f7)"
-    note "SHELL env (may be stale): ${SHELL:-unset}"
-    note "login shell of $user: ${login_shell:-unknown}"
-    if [[ "$(basename -- "$login_shell")" == "bash" ]]; then
-        ok "Bash is the login shell: $(bash --version | head -n1)"
-    else
-        warnc "Bash is not the login shell; Omarchy expects Bash as the login shell."
-    fi
+    note "SHELL en entorno (puede estar desactualizado): ${SHELL:-sin definir}"
+    note "shell de login de $user: ${login_shell:-desconocido}"
+    shell_base="$(basename -- "$login_shell")"
+    case "$shell_base" in
+        bash)
+            ok "Bash es el shell de login: $(bash --version | head -n1)"
+            ;;
+        zsh)
+            ok "Zsh es el shell de login: $(zsh --version 2>/dev/null | head -n1)"
+            ;;
+        *)
+            warnc "El shell de login es $login_shell; se espera bash o zsh."
+            ;;
+    esac
     if shopt -oq posix; then
-        note "POSIX mode in this diagnostic shell: enabled."
+        note "Modo POSIX en este shell de diagnóstico: activado."
     else
-        note "POSIX mode in this diagnostic shell: disabled."
+        note "Modo POSIX en este shell de diagnóstico: desactivado."
     fi
-    if [[ -n "${SHELL:-}" && "$(basename -- "$SHELL")" != "bash" ]]; then
-        warnc "SHELL=$SHELL is not Bash; log out and back in to refresh the session environment."
+    if [[ -n "${SHELL:-}" && "$(basename -- "$SHELL")" != "$shell_base" ]]; then
+        warnc "SHELL=$SHELL no coincide con el shell de login; cerrá sesión y volvé a entrar para actualizar el entorno."
     fi
     if have ghostty; then
         ghostty_cmd="$(ghostty +show-config --no-pager 2>/dev/null | sed -n 's/^command = //p' | head -n1 || true)"
         if [[ -n "$ghostty_cmd" ]]; then
-            note "Ghostty effective command: $ghostty_cmd"
+            note "Comando efectivo de Ghostty: $ghostty_cmd"
             ghostty_name="${ghostty_cmd%% *}"
             ghostty_name="${ghostty_name#direct:}"
-            if [[ "$(basename -- "$ghostty_name")" != "bash" ]]; then
-                warnc "Ghostty is configured to launch '$ghostty_cmd', not Bash."
+            if [[ "$(basename -- "$ghostty_name")" != "bash" && "$(basename -- "$ghostty_name")" != "zsh" ]]; then
+                warnc "Ghostty está configurado para lanzar '$ghostty_cmd', que no es bash ni zsh."
             fi
         fi
     fi
 
     section "Aplicaciones administradas"
     for p in ghostty opencode obsidian; do
-        pkg_installed "$p" && ok "$p installed." || warnc "$p is not installed."
+        pkg_installed "$p" && ok "$p instalado." || warnc "$p no está instalado."
     done
     if pkg_installed zed; then
-        ok "zed installed (optional)."
+        ok "zed instalado (opcional)."
     else
-        note "zed is not installed (optional: ./scripts/install-packages.sh --with-optional)."
+        note "zed no está instalado (opcional: ./scripts/install-packages.sh --with-optional)."
     fi
     if have opencode; then
         note "OpenCode: $(opencode --version 2>/dev/null | head -n1 || true)"
     fi
 
-    printf '\nDiagnostics finished (read-only).\n'
+    printf '\nDiagnóstico finalizado (solo lectura).\n'
 }
 
 main "$@"

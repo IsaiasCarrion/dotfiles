@@ -1,18 +1,12 @@
-# Optional packages: install with ./bootstrap.sh --with-optional.
-# Kept out of the default bootstrap to keep the system lightweight.
-#
-# Omarchy already provides base-devel, ffmpeg, Docker and the GStreamer stack;
-# they are not repeated here.
+# Paquetes opcionales: instalar con ./bootstrap.sh --apply --with-optional.
+# Quedan fuera de ./install y del bootstrap por defecto para mantener el
+# sistema liviano.
 
-# Optional application (not required by any deployed configuration).
+# Aplicación opcional (ninguna configuración desplegada la requiere).
 zed
 
-# Development toolchains.
+# Toolchain de desarrollo opcional.
 go
-rust
 
-# Container runtime preferred over Docker for rootless work.
-podman
-
-# Creative application.
+# Aplicación creativa.
 obs-studio

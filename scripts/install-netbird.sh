@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# scripts/install-netbird.sh — optional NetBird client module.
+# scripts/install-netbird.sh — módulo opcional del cliente NetBird.
 #
-# NetBird is not in the official Arch repositories; it comes from the AUR.
-# The script checks for paru or yay and never installs an AUR helper on its own.
-# No login or setup key is handled: joining a network is left to the user.
+# NetBird no está en los repositorios oficiales de Arch; proviene del AUR.
+# El script comprueba paru o yay y nunca instala un helper de AUR por su cuenta.
+# No maneja login ni setup keys: unirse a una red queda en manos del usuario.
 
 # shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -11,15 +11,14 @@ export DRY_RUN ASSUME_YES
 
 usage() {
     cat <<'EOF'
-Usage: scripts/install-netbird.sh [options]
+Uso: scripts/install-netbird.sh [opciones]
 
-Options:
-  --dry-run   Show what would be installed; change nothing.
-  --update    Upgrade an existing NetBird installation.
-  -h, --help  Show this help.
+Opciones:
+  --dry-run   Mostrar qué se instalaría; no modificar nada.
+  --update    Actualizar una instalación existente de NetBird.
+  -h, --help  Mostrar esta ayuda.
 
-Requires paru or yay (AUR). It never runs "netbird up" and never handles
-setup keys.
+Requiere paru o yay (AUR). Nunca ejecuta "netbird up" ni maneja setup keys.
 EOF
 }
 
@@ -30,7 +29,7 @@ while (($#)); do
         --dry-run) DRY_RUN=1 ;;
         --update) FORCE_UPDATE=1 ;;
         -h|--help) usage; exit 0 ;;
-        *) die "Unknown option: $1" ;;
+        *) die "Opción desconocida: $1" ;;
     esac
     shift
 done
@@ -40,28 +39,28 @@ main() {
 
     local helper
     helper="$(aur_helper)" || {
-        die "NetBird is only available from the AUR. Install paru or yay first, or install NetBird manually."
+        die "NetBird solo está disponible en el AUR. Instalá paru o yay primero, o instalá NetBird manualmente."
     }
 
     if have netbird; then
-        info "NetBird is already installed: $(netbird version 2>/dev/null | head -n1)"
+        info "NetBird ya está instalado: $(netbird version 2>/dev/null | head -n1)"
         if (( FORCE_UPDATE )); then
-            log "Upgrading NetBird with $helper."
-            run "$helper" -S --noconfirm netbird
+            log "Actualizando NetBird con $helper."
+            run "$helper" -S netbird
         else
-            info "Run with --update to upgrade."
+            info "Ejecutá con --update para actualizar."
         fi
-        info "Join a network manually with: sudo netbird up"
+        info "Unite a una red manualmente con: sudo netbird up"
         return 0
     fi
 
-    log "Installing NetBird from the AUR with $helper."
-    if ! run "$helper" -S --needed --noconfirm netbird; then
-        die "The AUR helper failed while installing NetBird."
+    log "Instalando NetBird desde el AUR con $helper."
+    if ! run "$helper" -S --needed netbird; then
+        die "El helper de AUR falló al instalar NetBird."
     fi
 
-    info "NetBird does not join a network automatically."
-    info "Join manually with: sudo netbird up (or --setup-key, handled by you)."
+    info "NetBird no se une a una red automáticamente."
+    info "Unite manualmente con: sudo netbird up (o --setup-key, a cargo del usuario)."
 }
 
 main "$@"

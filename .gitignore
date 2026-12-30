@@ -26,4 +26,4 @@ id_ed25519
 **/.config/Code/Cache*/
 
 # Configuración local de Zsh: se crea a mano, nunca se versiona.
-zsh/.config/zsh/local.zsh
+.config/zsh/local.zsh

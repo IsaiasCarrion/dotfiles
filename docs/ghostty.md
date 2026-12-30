@@ -1,96 +1,65 @@
-# Ghostty en Omarchy: tema intacto, preferencias separadas
+# Ghostty
 
-## Regla
+Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
+[architecture.md](architecture.md). Estado real: [inventory.md](inventory.md).
 
-**Ghostty conserva exactamente el tema predeterminado de Omarchy.** Este
-repositorio no enlaza, copia ni reemplaza `~/.config/ghostty/config`, y no
-versiona colores, paletas ni un nombre de tema.
+## Configuración canónica
 
-## Cómo funciona el tema
+- Archivo fuente: `.config/ghostty/config.ghostty`.
+- Se despliega como enlace individual en `~/.config/ghostty/config.ghostty`
+  mediante el paquete Stow `.config`.
+- No existe un `~/.config/ghostty/config` activo. Ese archivo es opcional y
+  local; no se versiona ni se enlaza con Stow.
+- Ghostty ejecuta `command = /usr/bin/zsh -l` para usar Zsh de login.
 
-Omarchy entrega `~/.config/ghostty/config` con esta primera línea:
+Preferencias principales:
 
-```ini
-config-file = ?"~/.local/state/omarchy/current/theme/ghostty.conf"
-```
+- Tipografía `GoogleSansCode Nerd Font`, tamaño 11, padding 10/8.
+- `window-theme = ghostty`, `window-decoration = false`,
+  `background-blur = 32`, `cursor-style = block`, blink desactivado.
+- `shell-integration = detect` con `no-cursor,sudo,title`,
+  `copy-on-select = false`, `scrollback-limit-lines = 10000`.
+- Opciones de splits no enfocados, `gtk-titlebar = false`,
+  `gtk-single-instance = true` y atajos personales.
+- Tema: `theme = dankcolors`.
 
-El archivo `~/.local/state/omarchy/current/theme/ghostty.conf` lo regenera
-Omarchy al cambiar de tema (`omarchy theme set ...`). Contiene `background`,
-`foreground`, `cursor-color`, `selection-*` y `palette`. La configuración de
-Ghostty también usa `window-theme = ghostty` y no fija `theme =`.
+## Tema local
 
-Por eso:
+El tema `~/.config/ghostty/themes/dankcolors` es un archivo local generado por
+el entorno gráfico. No se copia al repositorio, no se versiona y no se administra
+con Stow. Si el entorno lo regenera, Ghostty lo toma al iniciar sin modificar el
+repositorio.
 
-- No hay paquete Stow `ghostty/`.
-- No se copia un tema de respaldo: la paleta estática antigua se eliminó.
-- `scripts/deploy-dotfiles.sh` no toca `~/.config/ghostty/`.
-- `scripts/verify.sh` falla si `~/.config/ghostty/config` es un enlace al repo,
-  si define `theme =` o si deja de referenciar el tema dinámico de Omarchy.
-- `scripts/test.sh` comprueba que el repo no tenga claves de tema/color.
+En otra máquina Arch/CachyOS que no tenga ese tema local, `theme = dankcolors`
+no resolverá hasta crear un tema con ese nombre o adaptar el archivo en esa
+máquina.
 
-## Preferencias personales (opcionales, sin tocar el tema)
+## Fragmento auxiliar
 
-Omarchy ya usa **JetBrainsMono Nerd Font**, `font-size = 9`, padding 14,
-cursor en bloque sin parpadeo y `shell-integration-features = no-cursor,ssh-env`.
-En este equipo el único cambio activo es `font-size = 10`; ya está reflejado en
-`assets/ghostty/personal.conf`, pero el bloque marcado no se aplicó. Si querés
-conservar más preferencias propias, el repo incluye:
-
-- `assets/ghostty/personal.conf`: solo opciones no visuales (tamaño de fuente,
-  comportamiento de ventana, scrollback y atajos).
-- `scripts/ghostty-personal.sh`: agrega o actualiza un bloque marcado al final de
-  `~/.config/ghostty/config`, con respaldo previo, modo `--dry-run`, `--remove`
-  e idempotencia. Rechaza claves de tema/color y valida con
-  `ghostty +validate-config`; si Ghostty rechaza el resultado, restaura el
-  respaldo.
-
-El script **no lo ejecuta `bootstrap.sh`**. Es una decisión posterior y
-explícita:
+`.config/ghostty/personal.conf` es un fragmento de preferencias personales sin
+claves de tema ni color. `scripts/ghostty-personal.sh` puede agregar o quitar un
+bloque marcado en un archivo local `~/.config/ghostty/config`; nunca edita un
+enlace simbólico y no forma parte del despliegue canónico.
 
 ```bash
-# Ver el diff sin cambios (seguro)
 ./scripts/ghostty-personal.sh --dry-run
-
-# Aplicar (pide confirmación; Omarchy sigue siendo dueño del tema)
-./scripts/ghostty-personal.sh
-
-# Quitar solo el bloque personal
-./scripts/ghostty-personal.sh --remove
+./scripts/ghostty-personal.sh --yes
+./scripts/ghostty-personal.sh --yes --remove
 ```
 
-El bloque queda entre:
-
-```ini
-# >>> dotfiles: preferencias personales (no tocar el tema de Omarchy) >>>
-...
-# <<< dotfiles: preferencias personales <<<
-```
-
-Si `omarchy refresh config ghostty/config` reemplaza el archivo, el bloque se
-pierde y se puede volver a aplicar. El tema no se pierde porque lo genera
-Omarchy.
-
-## Verificación
+## Validación
 
 ```bash
 ghostty +validate-config
-ghostty +show-config --no-pager | grep -E '^(theme|config-file|font-size|background|foreground)'
-grep -n 'changing the theme\|config-file' ~/.config/ghostty/config
-./scripts/verify.sh --repo
+ghostty +show-config --no-pager
 ```
 
-Resultado esperado: `config-file` apunta al tema actual de Omarchy, no aparece
-un `theme =` estático y `background`/`foreground` salen del archivo de tema.
+`scripts/verify.sh` ejecuta `ghostty +validate-config` en modo despliegue y
+verifica que `personal.conf` no contenga claves de tema o color.
 
-## Actualizaciones de Omarchy
+## Archivo local `~/.config/ghostty/config`
 
-```bash
-omarchy update
-omarchy theme set <tema>
-omarchy restart terminal
-```
-
-No hace falta reejecutar Stow ni el script personal después de un cambio de
-tema. Si Omarchy reemplaza la configuración base, revisá si tu bloque personal
-sigue presente; si no, `./scripts/ghostty-personal.sh` lo vuelve a aplicar sin
-tocar los colores.
+Si otra herramienta o una configuración previa crea un archivo local
+`~/.config/ghostty/config`, Ghostty puede leerlo además de `config.ghostty`.
+Revisar su contenido y conservarlo en backup antes de editarlo; no convertirlo
+en enlace al repositorio sin actualizar la arquitectura y las pruebas.

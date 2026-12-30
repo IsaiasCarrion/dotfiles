@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
-# scripts/deploy-dotfiles.sh — deploy the Stow packages into $HOME.
+# scripts/deploy-dotfiles.sh — simula o despliega los paquetes Stow en $HOME.
 #
-# Safety rules:
-#   * Never uses `stow --adopt`.
-#   * Existing real files are moved to ~/.dotfiles-backup/<timestamp>/ (not deleted).
-#   * Symlinks that point somewhere other than this repository are treated as
-#     conflicts and are backed up instead of overwritten.
-#   * Omarchy-managed files (~/.config/ghostty/config, ~/.config/starship.toml,
-#     ~/.config/git/config, ~/.bashrc from the skel, ...) are never stowed.
-#   * Ghostty is not part of the deployment: Omarchy owns its config and theme.
-#   * `hypr` only supplies the personal bindings.lua override, not Omarchy's
-#     Hyprland base files.
+# Por defecto solo simula. Para modificar el sistema hay que pasar --apply.
+# Reglas de seguridad:
+#   * Nunca usa `stow --adopt`.
+#   * Los archivos reales o enlaces ajenos que generen conflicto se mueven a
+#     ~/.dotfiles-backup/<timestamp>/ (nunca se borran).
+#   * `hypr` es opcional y solo se incluye con --with-hypr.
+#   * `git/delta.gitconfig` solo se incluye si el binario `delta` existe.
+#   * El paquete legado `opencode/` de la raíz nunca se despliega.
 
 # shellcheck disable=SC1091
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -18,75 +16,97 @@ export DRY_RUN ASSUME_YES
 
 usage() {
     cat <<'EOF'
-Usage: scripts/deploy-dotfiles.sh [options]
+Uso: scripts/deploy-dotfiles.sh [opciones]
 
-Options:
-  --dry-run        Show the conflicts and the Stow simulation; change nothing.
-  --yes, -y        Do not ask before moving conflicting files to the backup folder.
-  --with-omarchy   Also deploy the Omarchy-specific `hypr` package on a
-                   non-Omarchy system (useful for CachyOS + Omarchy configs).
-  -h, --help       Show this help.
+Por defecto simula los cambios sin tocar el sistema. Pasá --apply para
+respaldar conflictos y crear los enlaces reales.
 
-Packages deployed: bash, bash-arch, git, opencode, zsh and, when `delta`
-exists, git-delta. The Omarchy-specific `hypr` package (personal keybinding
-overrides, loaded only by Omarchy's Hyprland Lua config) is deployed on Omarchy
-or with --with-omarchy. Ghostty, Starship, the Hyprland base and the Omarchy
-desktop are not managed here.
-The zsh package only adds configuration files; it never changes the login shell.
+Opciones:
+  --apply          Aplicar el despliegue real (mueve conflictos y ejecuta Stow).
+  --dry-run        Forzar simulación (equivale al comportamiento por defecto).
+  --yes, -y        No preguntar antes de mover conflictos al backup.
+  --with-hypr      Incluir el paquete opcional `hypr` (bindings de Hyprland).
+  --backup-only    Solo detectar y respaldar conflictos; no ejecuta Stow.
+  -h, --help       Mostrar esta ayuda.
+
+Paquetes desplegados: `home` -> $HOME y `.config` -> ~/.config con enlaces
+individuales (--no-folding). Dentro de `.config`, `hypr/` se omite salvo
+--with-hypr y `git/delta.gitconfig` se omite si `delta` no está instalado.
+El paquete legado `opencode/` no se despliega. No se modifica el shell de login.
 EOF
 }
 
-WITH_OMARCHY=0
+APPLY=0
+WITH_HYPR=0
+BACKUP_ONLY=0
 
 while (($#)); do
     case "$1" in
-        --dry-run) DRY_RUN=1 ;;
+        --apply) APPLY=1 ;;
+        --dry-run) APPLY=0 ;;
         --yes|-y) ASSUME_YES=1 ;;
-        --with-omarchy) WITH_OMARCHY=1 ;;
+        --with-hypr) WITH_HYPR=1 ;;
+        --backup-only) BACKUP_ONLY=1 ;;
         -h|--help) usage; exit 0 ;;
-        *) die "Unknown option: $1" ;;
+        *) die "Opción desconocida: $1" ;;
     esac
     shift
 done
 
+DRY_RUN=$(( APPLY ? 0 : 1 ))
+export DRY_RUN
+
 main() {
     if ! have stow; then
-        if (( DRY_RUN )); then
-            warn "stow is not installed; skipping the Stow simulation (the package step would install it)."
-        else
-            die "stow is not installed; run: sudo pacman -S stow"
+        if (( APPLY )); then
+            die "stow no está instalado; ejecutá: sudo pacman -S stow"
         fi
+        warn "stow no está instalado; se mostrará solo la simulación textual."
     fi
 
-    local -a packages=(bash bash-arch git opencode zsh)
-    local pkg
+    local -a packages=(home .config)
+    local pkg deploy_hypr=0
 
-    # hypr only contains overrides loaded by Omarchy's Hyprland Lua config.
-    if is_omarchy || (( WITH_OMARCHY )); then
-        packages+=(hypr)
+    if (( WITH_HYPR )); then
+        deploy_hypr=1
     else
-        info "hypr is Omarchy-specific; skipping (use --with-omarchy to include it)."
+        info "hypr es opcional; se omite (usá --with-hypr para incluirlo)."
     fi
 
-    # delta is optional: Git would fail as a pager if the package were linked
-    # without the binary.
-    if have delta; then
-        packages+=(git-delta)
-    else
-        info "delta is not installed; skipping the optional git-delta package."
+    if ! have delta; then
+        info "delta no está instalado; se omite el opcional git/delta.gitconfig."
     fi
+
+    local -a ignore=()
+    mapfile -t ignore < <(stow_ignore_args "$deploy_hypr")
 
     for pkg in "${packages[@]}"; do
-        [[ -d "$REPO_ROOT/$pkg" ]] || die "Missing Stow package directory: $pkg"
+        [[ -d "$REPO_ROOT/$pkg" ]] || die "Falta el directorio del paquete Stow: $pkg"
     done
 
     local -a conflicts=()
-    local file rel target resolved expected
+    local file rel target resolved expected base
 
     for pkg in "${packages[@]}"; do
+        if [[ "$pkg" == home ]]; then
+            base="$HOME"
+        else
+            base="$HOME/.config"
+        fi
         while IFS= read -r -d '' file; do
             rel="${file#"$REPO_ROOT/$pkg"/}"
-            target="$HOME/$rel"
+            target="$base/$rel"
+
+            # Reproducir las exclusiones de Stow para no reportar como conflicto
+            # archivos que no se van a desplegar.
+            if [[ "$pkg" == .config ]]; then
+                if (( ! deploy_hypr )) && [[ "$rel" == hypr || "$rel" == hypr/* ]]; then
+                    continue
+                fi
+                if ! have delta && [[ "$rel" == git/delta.gitconfig ]]; then
+                    continue
+                fi
+            fi
 
             if [[ -L "$target" ]]; then
                 resolved="$(readlink -f -- "$target" || true)"
@@ -99,7 +119,7 @@ main() {
                 resolved="$(readlink -f -- "$target" || true)"
                 expected="$(readlink -f -- "$file" || true)"
                 if [[ "$resolved" == "$expected" ]]; then
-                    warn "Skipping ${target/#$HOME/~}: it reaches the repo through a symlinked directory; run 'stow -D' for the old package first."
+                    warn "Se omite ${target/#$HOME/~}: llega al repo mediante un directorio enlazado; ejecutá 'stow -D' del paquete anterior primero."
                     continue
                 fi
                 conflicts+=("$target")
@@ -108,31 +128,31 @@ main() {
     done
 
     if ((${#conflicts[@]})); then
-        log "Existing files/symlinks that Stow would conflict with:"
+        log "Archivos o enlaces existentes que entrarían en conflicto con Stow:"
         local item
         for item in "${conflicts[@]}"; do
             info "${item/#$HOME/~}"
         done
 
         if (( DRY_RUN )); then
-            info "Dry run: these files would be moved to $BACKUP_ROOT/<timestamp>/."
+            info "Simulación: en una aplicación real se moverían a $BACKUP_ROOT/<timestamp>/."
         else
-            confirm "Move ${#conflicts[@]} conflicting file(s) to the backup folder and continue?" ||
-                die "Aborted; nothing was changed."
+            confirm "¿Mover ${#conflicts[@]} archivo(s) en conflicto al backup y continuar?" ||
+                die "Cancelado; no se modificó nada."
         fi
 
-        local stamp backup_dir dest
+        local stamp backup_dir dest checksum
         stamp="$(timestamp)"
         backup_dir="$BACKUP_ROOT/$stamp"
-        # Two runs in the same second must not share (and truncate) a backup.
         if [[ -e "$backup_dir" ]]; then
             backup_dir="$BACKUP_ROOT/$stamp-$$"
         fi
 
         if (( DRY_RUN )); then
-            info "Dry run: would create $backup_dir."
+            info "Simulación: se crearía $backup_dir."
         else
-            mkdir -p -- "$backup_dir"
+            ( umask 077; mkdir -p -- "$backup_dir" ) || die "No se pudo crear el backup: $backup_dir"
+            chmod 700 "$backup_dir"
             : >"$backup_dir/manifest.txt"
             for item in "${conflicts[@]}"; do
                 rel="${item#"$HOME"/}"
@@ -140,39 +160,63 @@ main() {
                 mkdir -p -- "$(dirname -- "$dest")"
                 mv -- "$item" "$dest"
                 printf '%s -> %s\n' "$item" "$dest" >>"$backup_dir/manifest.txt"
-                info "Moved ${item/#$HOME/~} to ${dest/#$HOME/~}"
+                info "Movido ${item/#$HOME/~} a ${dest/#$HOME/~}"
             done
+            (
+                cd -- "$backup_dir" || exit 1
+                find . -type f ! -name manifest.txt ! -name manifest.sha256 -print0 | sort -z |
+                    xargs -0 -r sha256sum >manifest.sha256
+                sha256sum -c manifest.sha256 >/dev/null
+            ) || die "No se pudo verificar el manifiesto SHA-256 del backup: $backup_dir"
             ln -sfn -- "$backup_dir" "$BACKUP_ROOT/LATEST"
             info "Backup: $backup_dir"
         fi
     else
-        info "No conflicting files found."
+        info "No se encontraron conflictos."
     fi
 
-    log "Deploying Stow packages: ${packages[*]}"
-    cd -- "$REPO_ROOT" || die "Could not enter the repository: $REPO_ROOT"
+    if (( BACKUP_ONLY )); then
+        log "Paso de respaldo de conflictos finalizado."
+        return 0
+    fi
 
+    log "Paquetes Stow: home -> $HOME, .config -> $HOME/.config"
+    cd -- "$REPO_ROOT" || die "No se pudo entrar al repositorio: $REPO_ROOT"
+
+    local rc=0
     if ! have stow; then
-        info "Dry run: would run stow -v -t \"$HOME\" ${packages[*]}"
-        log "Deployment step finished (simulation only)."
+        info "Simulación: se ejecutaría stow -v -t \"$HOME\" home"
+        info "Simulación: se ejecutaría stow -v ${ignore[*]} -t \"$HOME/.config\" .config"
+        log "Paso de despliegue finalizado (solo simulación)."
         return 0
     fi
 
     if (( DRY_RUN )); then
-        if ! stow -n -v -t "$HOME" "${packages[@]}"; then
+        local out_home out_config
+        out_home="$(stow -n -v -t "$HOME" home 2>&1)" || rc=$?
+        out_config=""
+        if [[ -d "$HOME/.config" ]]; then
+            out_config="$(stow -n -v "${ignore[@]}" -t "$HOME/.config" .config 2>&1)" || rc=$?
+        else
+            info "Simulación: $HOME/.config no existe; se crearía antes de enlazar .config."
+        fi
+        [[ -n "$out_home" ]] && printf '%s\n' "$out_home"
+        [[ -n "$out_config" ]] && printf '%s\n' "$out_config"
+        if (( rc != 0 )); then
             if ((${#conflicts[@]})); then
-                info "Dry run: Stow stopped at the conflicts listed above; a real run backs them up first."
+                info "La simulación de Stow se detuvo en los conflictos listados; --apply los respalda antes."
             else
-                die "Stow simulation failed; review the output above."
+                die "La simulación de Stow falló; revisá la salida anterior."
             fi
         fi
     else
-        stow -v -t "$HOME" "${packages[@]}" || die "Stow failed; review the output above."
+        mkdir -p -- "$HOME/.config" || die "No se pudo crear $HOME/.config"
+        stow -v -t "$HOME" home || die "Stow falló para home; revisá la salida anterior."
+        stow -v "${ignore[@]}" -t "$HOME/.config" .config || die "Stow falló para .config; revisá la salida anterior."
     fi
 
-    info "Ghostty, Starship and the Omarchy desktop were not touched."
-    info "Personal Ghostty preferences (optional, never the theme): ./scripts/ghostty-personal.sh"
-    log "Deployment step finished."
+    info "hypr/delta se omitieron salvo que estuvieran habilitados. No se tocó el shell de login."
+    log "Paso de despliegue finalizado."
 }
 
 main "$@"

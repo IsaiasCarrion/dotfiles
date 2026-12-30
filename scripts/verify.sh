@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# scripts/verify.sh — read-only checks for this repository and its deployment.
+# scripts/verify.sh — comprobaciones de solo lectura del repositorio y su despliegue.
 #
-# Default: verifies the deployed links and the live Omarchy environment.
-# --repo:  verifies only the repository (no HOME links, no installed apps).
-# It never modifies files.
+# Por defecto verifica los enlaces desplegados y el entorno Arch Linux.
+# --repo: verifica solo el repositorio (sin enlaces de $HOME ni apps instaladas).
+# Nunca modifica archivos.
 
-# Tildes in messages and $ in grep patterns are intentionally literal.
+# Los tildes en mensajes y $ en patrones de grep son literales a propósito.
 # shellcheck disable=SC2088,SC2016
 
 # shellcheck disable=SC1091
@@ -13,11 +13,11 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 usage() {
     cat <<'EOF'
-Usage: scripts/verify.sh [options]
+Uso: scripts/verify.sh [opciones]
 
-Options:
-  --repo      Check the repository only (safe before deploying anything).
-  -h, --help  Show this help.
+Opciones:
+  --repo      Verificar solo el repositorio (seguro antes de desplegar).
+  -h, --help  Mostrar esta ayuda.
 EOF
 }
 
@@ -27,7 +27,7 @@ while (($#)); do
     case "$1" in
         --repo) REPO_ONLY=1 ;;
         -h|--help) usage; exit 0 ;;
-        *) die "Unknown option: $1" ;;
+        *) die "Opción desconocida: $1" ;;
     esac
     shift
 done
@@ -41,43 +41,32 @@ fail() {
 }
 
 skip() {
-    info "skip: $*"
+    info "omitido: $*"
     skips=$((skips + 1))
 }
 
 repo_packages() {
-    printf '%s\n' bash bash-arch git git-delta opencode hypr zsh
-}
-
-deployed_packages() {
-    local -a packages=(bash bash-arch git opencode zsh)
-    if is_omarchy || [[ -L "$HOME/.config/hypr/bindings.lua" ]]; then
-        packages+=(hypr)
-    fi
-    if have delta; then
-        packages+=(git-delta)
-    fi
-    printf '%s\n' "${packages[@]}"
+    printf '%s\n' home .config
 }
 
 check_link() {
     local target="$1" expected="$2" resolved
     if [[ ! -L "$target" ]]; then
-        fail "Not a symlink: ${target/#$HOME/~}"
+        fail "No es un enlace simbólico: ${target/#$HOME/~}"
         return
     fi
     resolved="$(readlink -f -- "$target" || true)"
     if [[ "$resolved" != "$expected" ]]; then
-        fail "Wrong link target: ${target/#$HOME/~} -> ${resolved:-<broken>}"
+        fail "Destino incorrecto: ${target/#$HOME/~} -> ${resolved:-<roto>}"
         return
     fi
-    info "link OK: ${target/#$HOME/~}"
+    info "enlace OK: ${target/#$HOME/~}"
 }
 
 check_jsonc() {
     local file="$1"
     [[ -f "$file" ]] || {
-        fail "Missing JSONC file: ${file/#$HOME/~}"
+        fail "Falta el archivo JSONC: ${file/#$HOME/~}"
         return
     }
 
@@ -137,35 +126,42 @@ PY
     then
         info "JSONC OK: ${file/#$HOME/~}"
     else
-        fail "Invalid JSONC: ${file/#$HOME/~}"
+        fail "JSONC inválido: ${file/#$HOME/~}"
     fi
 }
 
 check_syntax() {
     local file
+    if [[ -x "$REPO_ROOT/install" ]]; then
+        info "instalador ejecutable: install"
+    else
+        fail "Falta el instalador ejecutable ./install."
+    fi
+
     for file in \
         "$REPO_ROOT/bootstrap.sh" \
+        "$REPO_ROOT/install" \
         "$REPO_ROOT"/scripts/*.sh \
-        "$REPO_ROOT/bash/.bashrc" \
-        "$REPO_ROOT/bash/.bash_profile" \
-        "$REPO_ROOT/bash-arch/.config/bash/pacman.sh"; do
+        "$REPO_ROOT/home/.bashrc" \
+        "$REPO_ROOT/home/.bash_profile" \
+        "$REPO_ROOT/.config/bash/pacman.sh"; do
         if bash -n "$file"; then
-            info "syntax OK: ${file#"$REPO_ROOT"/}"
+            info "sintaxis Bash OK: ${file#"$REPO_ROOT"/}"
         else
-            fail "Bash syntax error: ${file#"$REPO_ROOT"/}"
+            fail "Error de sintaxis Bash: ${file#"$REPO_ROOT"/}"
         fi
     done
 
     if have zsh; then
         while IFS= read -r -d '' file; do
             if zsh -n "$file"; then
-                info "syntax OK: ${file#"$REPO_ROOT"/}"
+                info "sintaxis Zsh OK: ${file#"$REPO_ROOT"/}"
             else
-                fail "Zsh syntax error: ${file#"$REPO_ROOT"/}"
+                fail "Error de sintaxis Zsh: ${file#"$REPO_ROOT"/}"
             fi
-        done < <(find "$REPO_ROOT/zsh" -type f -print0)
+        done < <(find "$REPO_ROOT/.config/zsh" -type f -print0)
     else
-        skip "zsh is not installed; cannot validate the zsh package syntax."
+        skip "zsh no está instalado; no se valida la sintaxis del paquete zsh."
     fi
 }
 
@@ -173,204 +169,159 @@ check_stow_structure() {
     local pkg file
     while IFS= read -r pkg; do
         if [[ ! -d "$REPO_ROOT/$pkg" ]]; then
-            fail "Missing Stow package directory: $pkg"
+            fail "Falta el directorio del paquete Stow: $pkg"
             continue
         fi
         while IFS= read -r -d '' file; do
             case "$file" in
                 *.pre-stow|*.orig|*.bak|*.local|*.pem|*.key|*service.json|*auth.json|*.env)
-                    fail "File that must not be committed: ${file#"$REPO_ROOT"/}"
+                    fail "Archivo que no debe versionarse: ${file#"$REPO_ROOT"/}"
                     ;;
             esac
         done < <(find "$REPO_ROOT/$pkg" \( -type f -o -type l \) -print0)
     done < <(repo_packages)
-    info "Stow package structure checked."
+
+    if grep -q '^--no-folding$' "$REPO_ROOT/.stowrc"; then
+        info ".stowrc exige --no-folding."
+    else
+        fail ".stowrc no usa --no-folding."
+    fi
+    if grep -q '^--target=\$HOME$' "$REPO_ROOT/.stowrc"; then
+        info ".stowrc fija --target=\$HOME para el paquete home."
+    else
+        fail ".stowrc no fija --target=\$HOME."
+    fi
+    info "Estructura de paquetes Stow comprobada."
 }
 
 check_stow_simulation() {
     if ! have stow; then
-        skip "stow is not installed; cannot run 'stow --simulate'."
+        skip "stow no está instalado; no se ejecuta 'stow --simulate'."
         return
     fi
 
-    local -a packages=()
-    local target output temp=""
+    local home_target config_target output out_home out_config temp="" rc=0
+    local deploy_hypr=0
+    local -a ignore=()
+    mapfile -t ignore < <(stow_ignore_args "$deploy_hypr")
 
     if (( REPO_ONLY )); then
-        mapfile -t packages < <(repo_packages)
         temp="$(mktemp -d)"
-        target="$temp"
+        home_target="$temp"
+        config_target="$temp/.config"
+        mkdir -p -- "$config_target"
     else
-        mapfile -t packages < <(deployed_packages)
-        target="$HOME"
+        home_target="$HOME"
+        config_target="$HOME/.config"
     fi
 
-    if ! output="$(cd -- "$REPO_ROOT" && stow -n -v -t "$target" "${packages[@]}" 2>&1)"; then
-        [[ -n "$temp" ]] && rm -rf -- "$temp"
-        fail "Stow simulation failed:"
+    out_home="$(cd -- "$REPO_ROOT" && stow -n -v -t "$home_target" home 2>&1)" || rc=$?
+    out_config="$(cd -- "$REPO_ROOT" && stow -n -v "${ignore[@]}" -t "$config_target" .config 2>&1)" || rc=$?
+    output="$(printf '%s\n%s\n' "$out_home" "$out_config")"
+    if [[ -n "$temp" ]]; then rm -rf -- "$temp"; fi
+
+    if (( rc != 0 )); then
+        fail "Falló la simulación de Stow:"
         printf '%s\n' "$output" >&2
         return
     fi
-    [[ -n "$temp" ]] && rm -rf -- "$temp"
 
     output="$(printf '%s\n' "$output" | sed '/^WARNING: in simulation mode so not modifying filesystem\.$/d')"
 
     if (( REPO_ONLY )); then
         if ! grep -q '^LINK:' <<<"$output"; then
-            fail "Stow simulation created no links; check .stowrc and the package layout."
+            fail "La simulación de Stow no creó enlaces; revisá .stowrc y el layout de paquetes."
         elif grep -Eq 'existing target|cannot stow|conflict' <<<"$output"; then
-            fail "Stow simulation reports an internal conflict:"
+            fail "La simulación de Stow informa un conflicto interno:"
             printf '%s\n' "$output" >&2
         else
-            info "Stow simulation is clean in an empty HOME."
+            info "Simulación Stow limpia en un HOME vacío."
         fi
     elif [[ -n "$output" ]]; then
-        fail "Stow simulation shows pending changes:"
+        fail "La simulación Stow muestra cambios pendientes:"
         printf '%s\n' "$output" >&2
     else
-        info "Stow deployment is complete and clean."
+        info "El despliegue Stow está completo y limpio."
     fi
 }
 
-check_omarchy() {
-    if ! is_omarchy; then
-        skip "this is not an Omarchy system."
-        return
-    fi
-
-    info "Omarchy $(omarchy_version)"
-
-    if [[ -n "${OMARCHY_PATH:-}" && -d "$OMARCHY_PATH" ]]; then
-        info "OMARCHY_PATH=$OMARCHY_PATH"
-    else
-        fail "OMARCHY_PATH is not set or does not exist."
-    fi
-
-    local config="$HOME/.config/ghostty/config"
-    if [[ -L "$config" ]] && [[ "$(readlink -f -- "$config")" == "$REPO_ROOT"/* ]]; then
-        fail "~/.config/ghostty/config is a Stow link into this repo; Omarchy must own it."
-    else
-        info "~/.config/ghostty/config is not managed by Stow."
-    fi
-
-    if grep -qE '^[[:space:]]*theme[[:space:]]*=' "$config" 2>/dev/null; then
-        fail "~/.config/ghostty/config sets a static theme; Omarchy must provide it."
-    fi
-
-    if grep -q 'omarchy/current/theme/ghostty.conf' "$config" 2>/dev/null; then
-        info "Ghostty uses Omarchy's dynamic theme file."
-    else
-        fail "Ghostty config does not reference Omarchy's dynamic theme."
-    fi
-
-    local theme_file="$HOME/.local/state/omarchy/current/theme/ghostty.conf"
-    if [[ -r "$theme_file" ]]; then
-        info "Current Omarchy theme file: ${theme_file/#$HOME/~}"
-    else
-        fail "Missing Omarchy theme file: ${theme_file/#$HOME/~}"
-    fi
-
-    if have ghostty; then
-        if ghostty +validate-config >/dev/null 2>&1; then
-            info "Ghostty config is valid."
-        else
-            fail "Ghostty rejected its config (run: ghostty +validate-config)."
-        fi
-
-        local effective theme
-        if effective="$(ghostty +show-config --no-pager 2>/dev/null)"; then
-            theme="$(printf '%s\n' "$effective" | sed -n 's/^theme = //p' | head -n1 || true)"
-            if [[ -z "$theme" ]]; then
-                info "Ghostty has no static theme; colors come from Omarchy."
-            else
-                fail "Ghostty effective theme is '$theme'; expected Omarchy's dynamic theme."
-            fi
-        else
-            skip "could not read the effective Ghostty configuration."
-        fi
-    else
-        skip "ghostty is not installed."
-    fi
-
-    # The repository must not ship a Ghostty config or palette.
-    if [[ -e "$REPO_ROOT/ghostty" ]]; then
-        fail "The repository still contains a ghostty/ package."
-    fi
-    local hits
-    hits="$(grep -RInE '^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme)[[:space:]]*=' \
-        "$REPO_ROOT/assets/ghostty" 2>/dev/null || true)"
+check_repo_hygiene() {
+    local legacy_pattern hits
+    # Construir el patrón por partes para que este archivo no se autodetecte.
+    legacy_pattern="om""archy|D""MS|dux""labs|--with-om""archy|is_om""archy"
+    hits="$(grep -RInEi --exclude-dir=.git -- "$legacy_pattern" "$REPO_ROOT" 2>/dev/null || true)"
     if [[ -n "$hits" ]]; then
-        fail "assets/ghostty contains theme/color keys; only personal preferences are allowed."
-        printf '%s\n' "$hits" >&2
+        fail "Quedan referencias heredadas en el repositorio:"
+        printf '%s\n' "$hits" | sed "s#^$REPO_ROOT/##" >&2
     else
-        info "Repository contains no Ghostty theme or color definitions."
+        info "Sin referencias heredadas en el árbol del repositorio."
     fi
 }
 
 check_shell_config() {
-    local file="$REPO_ROOT/bash/.bashrc" count
+    local file="$REPO_ROOT/home/.bashrc" count init
 
-    count="$(grep -cE '^[[:space:]]*(source|\.)[[:space:]]+"?\$OMARCHY_PATH/default/bash/rc' "$file" || true)"
-    if [[ "$count" == 1 ]]; then
-        info "Personal .bashrc loads Omarchy's rc exactly once."
+    if grep -qE '^[[:space:]]*(\[\[ -r "\$HOME/\.config/bash/pacman\.sh" \]\]|if \[\[ -r "\$HOME/\.config/bash/pacman\.sh" \]\])' "$file"; then
+        info ".bashrc carga el fragmento pacman solo si existe."
     else
-        fail "Personal .bashrc loads Omarchy's rc $count time(s) (expected 1)."
+        fail ".bashrc no carga condicionalmente ~/.config/bash/pacman.sh."
     fi
 
     for init in 'starship init bash' 'zoxide init bash' 'fzf --bash'; do
-        if grep -qF "$init" "$file"; then
-            fail "Personal .bashrc duplicates Omarchy initialization: $init"
+        count="$(grep -cF "$init" "$file" || true)"
+        if (( count <= 1 )); then
+            info ".bashrc no duplica la inicialización: $init"
+        else
+            fail ".bashrc inicializa $count veces: $init"
         fi
     done
 
-    if grep -qF 'default/bash/env-bootstrap' "$file"; then
-        info "Personal .bashrc loads Omarchy's environment bootstrap."
+    if grep -qE '\.bashrc' "$REPO_ROOT/home/.bash_profile"; then
+        info ".bash_profile carga .bashrc."
     else
-        fail "Personal .bashrc does not load Omarchy's env-bootstrap."
-    fi
-
-    if grep -qE '\.bashrc' "$REPO_ROOT/bash/.bash_profile"; then
-        info ".bash_profile loads .bashrc."
-    else
-        fail ".bash_profile does not load .bashrc."
+        fail ".bash_profile no carga .bashrc."
     fi
 }
 
 check_zsh_config() {
-    local hits
+    local hits legacy_pattern
 
-    if [[ ! -d "$REPO_ROOT/zsh" ]]; then
-        fail "Missing zsh Stow package."
+    if [[ ! -d "$REPO_ROOT/.config/zsh" ]]; then
+        fail "Falta el directorio .config/zsh."
         return
     fi
 
-    hits="$(grep -RInE 'omarchy|OMARCHY_PATH' "$REPO_ROOT/zsh" 2>/dev/null || true)"
+    legacy_pattern="om""archy|OM""ARCHY_PATH"
+    hits="$(grep -RInE "$legacy_pattern" \
+        "$REPO_ROOT/.config/zsh" "$REPO_ROOT/home/.zshrc" \
+        "$REPO_ROOT/home/.zshenv" "$REPO_ROOT/home/.zprofile" 2>/dev/null || true)"
     if [[ -n "$hits" ]]; then
-        fail "zsh package references Omarchy; it must stay independent."
+        fail "El paquete zsh contiene referencias heredadas; debe ser independiente."
         printf '%s\n' "$hits" >&2
     else
-        info "zsh package does not depend on Omarchy."
+        info "El paquete zsh es independiente del escritorio."
     fi
 
-    hits="$(grep -RInE '/home/[^/]+|/Users/[^/]+' "$REPO_ROOT/zsh" 2>/dev/null || true)"
+    hits="$(grep -RInE '/home/[^/]+|/Users/[^/]+' "$REPO_ROOT/.config/zsh" 2>/dev/null || true)"
     if [[ -n "$hits" ]]; then
-        fail "zsh package contains a hardcoded home directory."
+        fail "El paquete zsh contiene un directorio home fijo."
         printf '%s\n' "$hits" >&2
     else
-        info "zsh package has no hardcoded home directory."
+        info "El paquete zsh no contiene rutas home fijas."
     fi
 
-    if grep -qE '^[[:space:]]*[^#[:space:]].*compinit' "$REPO_ROOT/zsh/.zshenv"; then
-        fail "compinit must not run from .zshenv."
+    if grep -qE '^[[:space:]]*[^#[:space:]].*compinit' "$REPO_ROOT/home/.zshenv"; then
+        fail "compinit no debe ejecutarse desde .zshenv."
     else
-        info ".zshenv keeps compinit out of non-interactive shells."
+        info ".zshenv mantiene compinit fuera de shells no interactivos."
     fi
 
+    local module
     for module in options history completion keybindings prompt; do
-        if [[ -r "$REPO_ROOT/zsh/.config/zsh/config/$module.zsh" ]]; then
-            info "zsh module present: config/$module.zsh"
+        if [[ -r "$REPO_ROOT/.config/zsh/config/$module.zsh" ]]; then
+            info "módulo zsh presente: config/$module.zsh"
         else
-            fail "Missing zsh module: config/$module.zsh"
+            fail "Falta el módulo zsh: config/$module.zsh"
         fi
     done
 }
@@ -383,155 +334,149 @@ check_portability() {
         hits="$(grep -RInE --exclude=verify.sh --exclude=test.sh \
             '/(home|Users)/[A-Za-z0-9._-]+' "$dir" 2>/dev/null || true)"
         if [[ -n "$hits" ]]; then
-            fail "Hardcoded home directory in ${path}:"
+            fail "Directorio home fijo en ${path}:"
             printf '%s\n' "$hits" >&2
         fi
     done
-    info "No hardcoded home directories in Stow packages or scripts."
-}
-
-check_mise_tools() {
-    if ! is_omarchy; then
-        skip "not an Omarchy system; mise-provided tools not checked."
-        return
-    fi
-
-    local tool pkg
-    for tool in gh opencode uv; do
-        omarchy_mise_tool "$tool" || continue
-
-        case "$tool" in
-            gh) pkg="github-cli" ;;
-            *)  pkg="$tool" ;;
-        esac
-        if pkg_installed "$pkg"; then
-            warn "both pacman ($pkg) and mise provide '$tool'; remove one to avoid shadowing."
-        fi
-
-        if have "$tool"; then
-            info "Omarchy mise tool available: $tool ($(command -v "$tool"))"
-        else
-            fail "Omarchy declares '$tool' through mise, but its command is not on PATH."
-        fi
-    done
+    info "Sin directorios home fijos en paquetes Stow ni scripts."
 }
 
 check_starship() {
-    if ! have starship; then
-        skip "starship is not installed."
+    local config="$REPO_ROOT/.config/starship.toml"
+    local target="$HOME/.config/starship.toml"
+
+    if [[ ! -f "$config" ]]; then
+        fail "Falta .config/starship.toml en el repositorio."
         return
     fi
-    info "Starship is installed; no repository config is deployed."
-    if [[ -f "$HOME/.config/starship.toml" ]]; then
-        info "~/.config/starship.toml exists (Omarchy-managed or local)."
+    if [[ ! -L "$target" ]]; then
+        fail "~/.config/starship.toml no es un enlace Stow."
+        return
+    fi
+    if [[ "$(readlink -f -- "$target" || true)" != "$config" ]]; then
+        fail "~/.config/starship.toml no apunta al repositorio."
+        return
+    fi
+    info "La configuración de Starship está enlazada al repositorio."
+
+    if ! have starship; then
+        skip "starship no está instalado; no se valida con 'starship config'."
+        return
+    fi
+    if VISUAL=cat EDITOR=cat timeout 10 starship config >/dev/null 2>&1; then
+        info "Configuración de Starship válida."
     else
-        skip "~/.config/starship.toml is missing; Omarchy usually provides it."
+        fail "La validación de la configuración de Starship falló."
     fi
 }
 
 check_git() {
-    local file="$REPO_ROOT/git/.gitconfig"
+    local file="$REPO_ROOT/home/.gitconfig"
     if git config -f "$file" --list >/dev/null 2>&1; then
-        info "Git config is syntactically valid."
+        info "Configuración de Git sintácticamente válida."
     else
-        fail "Invalid Git config: ${file#"$REPO_ROOT"/}"
+        fail "Configuración de Git inválida: ${file#"$REPO_ROOT"/}"
     fi
 
     if git config -f "$file" --get user.email >/dev/null 2>&1; then
-        fail "git/.gitconfig hardcodes user identity; keep it in Omarchy's config or ~/.gitconfig.local."
+        fail "home/.gitconfig fija user.email; la identidad va en ~/.gitconfig.local."
     else
-        info "Git identity is not hardcoded in the repository."
+        info "La identidad de Git no está fijada en el repositorio."
     fi
 }
 
 check_apps() {
-    local pkg
-    local -a apps=()
+    local pkg version
+    local -a apps=() optional=()
     mapfile -t apps < <(manifest_packages "$REPO_ROOT/packages/apps.txt")
 
     for pkg in "${apps[@]}"; do
         if pkg_installed "$pkg"; then
-            if omarchy_mise_tool "$pkg"; then
-                warn "both pacman and mise provide '$pkg'; consider removing the pacman package to avoid shadowing."
-            fi
-            info "application installed: $pkg (pacman)"
-        elif omarchy_mise_tool "$pkg" && have "$pkg"; then
-            info "application provided by Omarchy via mise: $pkg"
+            info "aplicación instalada: $pkg (pacman)"
         elif have "$pkg"; then
-            info "application available on PATH: $pkg"
+            info "aplicación disponible en PATH: $pkg"
         else
-            fail "Required application is not installed: $pkg"
+            fail "Aplicación requerida no instalada: $pkg"
         fi
     done
 
-    # Optional packages (for example Zed) never make verification fail.
-    local -a optional=()
     mapfile -t optional < <(manifest_packages "$REPO_ROOT/packages/optional.txt")
     for pkg in "${optional[@]}"; do
         if pkg_installed "$pkg"; then
-            info "optional package installed: $pkg (pacman)"
-        elif omarchy_mise_tool "$pkg" && have "$pkg"; then
-            info "optional package provided by Omarchy via mise: $pkg"
+            info "paquete opcional instalado: $pkg (pacman)"
         elif have "$pkg"; then
-            info "optional package available on PATH: $pkg"
+            info "paquete opcional disponible en PATH: $pkg"
         else
-            info "optional package not installed: $pkg"
+            info "paquete opcional no instalado: $pkg"
         fi
     done
 
-    local version
     if have opencode; then
         version="$(opencode --version 2>/dev/null | head -n1 || true)"
-        info "OpenCode: ${version:-unknown}"
+        info "OpenCode: ${version:-desconocida}"
     fi
     if have zeditor; then
         version="$(zeditor --version 2>/dev/null | head -n1 || true)"
-        info "Zed: ${version:-unknown}"
+        info "Zed: ${version:-desconocida}"
     elif have zed; then
         version="$(zed --version 2>/dev/null | head -n1 || true)"
-        info "Zed: ${version:-unknown}"
+        info "Zed: ${version:-desconocida}"
     fi
 }
 
 check_system() {
-    local pretty pacman_version user login_shell
+    local id id_like pretty pacman_version user login_shell
+
+    id="$(os_release_field ID || true)"
+    id_like="$(os_release_field ID_LIKE || true)"
+    case "$id" in
+        arch|cachyos|endeavouros|manjaro|garuda) ;;
+        *)
+            case " $id_like " in
+                *" arch "*) ;;
+                *) fail "Sistema no compatible con Arch Linux (ID='${id:-desconocido}')." ;;
+            esac
+            ;;
+    esac
 
     pretty="$(os_release_field PRETTY_NAME || true)"
     if [[ -n "$pretty" ]]; then
-        info "system: $pretty"
+        info "sistema: $pretty"
     else
-        fail "Could not read /etc/os-release."
+        fail "No se pudo leer /etc/os-release."
     fi
 
     if have pacman; then
         pacman_version="$(pacman --version 2>/dev/null | grep -m1 . || true)"
         info "$pacman_version"
     else
-        fail "pacman is not available."
+        fail "pacman no está disponible."
     fi
 
     user="$(id -un)"
     login_shell="$(getent passwd "$user" | cut -d: -f7)"
     case "$(basename -- "$login_shell")" in
         bash)
-            info "login shell of $user is Bash ($login_shell)."
+            info "shell de login de $user: Bash ($login_shell)."
             ;;
         zsh)
-            info "login shell of $user is Zsh ($login_shell)."
+            info "shell de login de $user: Zsh ($login_shell)."
             ;;
         *)
-            fail "login shell of $user is $login_shell; expected bash or zsh."
+            fail "shell de login de $user: $login_shell; se espera bash o zsh."
             ;;
     esac
 
+    info "sesión: ${XDG_CURRENT_DESKTOP:-desconocida} / ${XDG_SESSION_TYPE:-desconocido}"
+
     if have gh; then
         if gh auth status >/dev/null 2>&1; then
-            info "GitHub CLI is authenticated."
+            info "GitHub CLI autenticado."
         else
-            warn "GitHub CLI is installed but not authenticated; run: gh auth login"
+            warn "GitHub CLI instalado pero sin autenticación; ejecutá: gh auth login"
         fi
     else
-        skip "GitHub CLI (gh) is not on PATH."
+        skip "GitHub CLI (gh) no está en PATH."
     fi
 }
 
@@ -540,10 +485,10 @@ check_secrets() {
     files="$(find "$REPO_ROOT" -path "$REPO_ROOT/.git" -prune -o -type f \
         \( -name service.json -o -name auth.json -o -name .env -o -name id_rsa -o -name '*.pem' \) -print)"
     if [[ -n "$files" ]]; then
-        fail "Sensitive file(s) inside the repository:"
+        fail "Archivo(s) sensible(s) dentro del repositorio:"
         printf '%s\n' "$files" >&2
     else
-        info "No service.json/auth.json/.env/private keys inside the repository."
+        info "Sin service.json/auth.json/.env/claves privadas dentro del repositorio."
     fi
 
     if git -C "$REPO_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
@@ -551,38 +496,31 @@ check_secrets() {
             '(sk-[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"password"[[:space:]]*:[[:space:]]*"[^"]+")' \
             -- . 2>/dev/null || true)"
         if [[ -n "$hits" ]]; then
-            fail "Possible secret in versioned files:"
+            fail "Posible secreto en archivos versionados:"
             printf '%s\n' "$hits" >&2
         else
-            info "No obvious secrets in versioned files."
+            info "Sin secretos evidentes en archivos versionados."
         fi
 
-        # AWS access key IDs are not covered by the patterns above. List only
-        # file names, never the matching values.
         local aws_files aws_history
         aws_files="$(git -C "$REPO_ROOT" grep -lEI 'AKIA[0-9A-Z]{16}' -- . 2>/dev/null || true)"
         if [[ -n "$aws_files" ]]; then
-            fail "Possible AWS access key in the working tree (values not printed):"
+            fail "Posible clave de acceso AWS en el árbol de trabajo (valores no impresos):"
             printf '%s\n' "$aws_files" >&2
         fi
 
-        # The same pattern in history: report commits and paths only, never the
-        # matching bytes. `git grep` without -I also covers binary cache blobs.
-        # Rewriting history is a separate, explicit maintenance operation.
         aws_history="$(
             git -C "$REPO_ROOT" rev-list --all 2>/dev/null | while IFS= read -r commit; do
                 git -C "$REPO_ROOT" grep -l -E 'AKIA[0-9A-Z]{16}' "$commit" 2>/dev/null || true
             done | sort -u | head -n 20
         )"
         if [[ -n "$aws_history" ]]; then
-            warn "Historical blobs match the AWS access-key pattern; review before publishing (values not printed):"
+            warn "Blobs históricos coinciden con el patrón de clave AWS; revisar antes de publicar (valores no impresos):"
             printf '%s\n' "$aws_history" | sed 's/^/    /' >&2
         else
-            info "No AWS access-key pattern found in Git history."
+            info "Sin patrón de clave AWS en la historia de Git."
         fi
 
-        # OpenWeatherMap-style API keys and bare 32-hex keys in weather
-        # scripts. Report locations only; never print the matching value.
         local api_pattern api_files weather_files api_history
         api_pattern="OPENWEATHERMAP_API_KEY[[:space:]]*=[[:space:]]*[\"'][0-9A-Fa-f]{32}|appid=[0-9A-Fa-f]{32}"
         api_files="$(git -C "$REPO_ROOT" grep --untracked -lEI "$api_pattern" -- . 2>/dev/null || true)"
@@ -592,7 +530,7 @@ check_secrets() {
             api_files="${api_files:+$api_files$'\n'}$weather_files"
         fi
         if [[ -n "$api_files" ]]; then
-            fail "Possible API key in the working tree (values not printed):"
+            fail "Posible clave de API en el árbol de trabajo (valores no impresos):"
             printf '%s\n' "$api_files" | sort -u >&2
         fi
         api_history="$(
@@ -602,35 +540,21 @@ check_secrets() {
             done | sort -u | head -n 20
         )"
         if [[ -n "$api_history" ]]; then
-            warn "Historical blobs match API-key patterns; review before publishing (values not printed):"
+            warn "Blobs históricos coinciden con patrones de clave de API; revisar antes de publicar (valores no impresos):"
             printf '%s\n' "$api_history" | sed 's/^/    /' >&2
         else
-            info "No API-key pattern found in Git history."
+            info "Sin patrón de clave de API en la historia de Git."
         fi
     fi
 }
 
 check_opencode() {
-    check_jsonc "$REPO_ROOT/opencode/.config/opencode/opencode.jsonc"
-    check_jsonc "$REPO_ROOT/opencode/.config/opencode/dcp.jsonc"
-    check_jsonc "$REPO_ROOT/opencode/.config/opencode/opencode.omniroute.example.jsonc"
-
-    # Omarchy ships a minimal opencode.json (update disabled). OpenCode merges
-    # global config.json -> opencode.json -> opencode.jsonc, so the repo's jsonc
-    # layers on top without replacing Omarchy's file.
-    local omarchy_config="$HOME/.config/opencode/opencode.json"
-    if [[ -f "$omarchy_config" ]]; then
-        if grep -q '"update"[[:space:]]*:[[:space:]]*"disable"' "$omarchy_config"; then
-            info "Omarchy's opencode.json disables self-updates."
-        else
-            warn "Omarchy's opencode.json exists but does not disable updates."
-        fi
-    else
-        skip "Omarchy's ~/.config/opencode/opencode.json is not present."
-    fi
+    check_jsonc "$REPO_ROOT/.config/opencode/opencode.jsonc"
+    check_jsonc "$REPO_ROOT/.config/opencode/dcp.jsonc"
+    check_jsonc "$REPO_ROOT/.config/opencode/examples/opencode.omniroute.jsonc"
 
     if ! have opencode; then
-        skip "OpenCode CLI not found; skipping the plugin check."
+        skip "OpenCode CLI no encontrado; se omite la comprobación de plugins."
         return
     fi
 
@@ -638,83 +562,133 @@ check_opencode() {
 
     local output
     if ! output="$(opencode plugin list 2>&1)"; then
-        warn "Could not list OpenCode plugins (it may need network/first start):"
+        warn "No se pudieron listar los plugins de OpenCode (puede requerir red o primer inicio):"
         printf '%s\n' "$output" | sed -n '1,6p' | sed 's/^/    /' >&2
         return
     fi
 
     printf '%s\n' "$output" | sed 's/^/    /'
     if grep -q 'opencode-dcp' <<<"$output"; then
-        info "DCP plugin is visible to OpenCode."
+        info "El plugin DCP es visible para OpenCode."
     else
-        warn "opencode-dcp is not listed yet; it will be fetched on first start."
+        warn "opencode-dcp aún no aparece; se descargará en el primer inicio."
+    fi
+}
+
+check_ghostty() {
+    local config="$REPO_ROOT/.config/ghostty/config.ghostty"
+
+    if [[ ! -f "$config" ]]; then
+        fail "Falta .config/ghostty/config.ghostty."
+        return
+    fi
+    if [[ -e "$REPO_ROOT/ghostty" ]]; then
+        fail "El repositorio todavía contiene un paquete ghostty/."
+    fi
+    local hits
+    hits="$(grep -RInE '^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme)[[:space:]]*=' \
+        "$REPO_ROOT/.config/ghostty/personal.conf" 2>/dev/null || true)"
+    if [[ -n "$hits" ]]; then
+        fail ".config/ghostty/personal.conf contiene claves de tema o color; solo se permiten preferencias."
+        printf '%s\n' "$hits" >&2
+    else
+        info "El fragmento personal de Ghostty no define tema ni colores."
+    fi
+
+    if (( REPO_ONLY )); then
+        return
+    fi
+
+    if ! have ghostty; then
+        skip "ghostty no está instalado; no se valida la configuración efectiva."
+        return
+    fi
+    if ghostty +validate-config >/dev/null 2>&1; then
+        info "Configuración de Ghostty válida."
+    else
+        fail "Ghostty rechazó su configuración (ejecutá: ghostty +validate-config)."
+    fi
+
+    local effective
+    if effective="$(ghostty +show-config --no-pager 2>/dev/null)"; then
+        local shell_cmd
+        shell_cmd="$(printf '%s\n' "$effective" | sed -n 's/^command = //p' | head -n1 || true)"
+        if [[ -n "$shell_cmd" ]]; then
+            info "Comando de shell de Ghostty: $shell_cmd"
+        fi
+    else
+        skip "No se pudo leer la configuración efectiva de Ghostty."
     fi
 }
 
 check_links() {
-    check_link "$HOME/.bashrc" "$REPO_ROOT/bash/.bashrc"
-    check_link "$HOME/.bash_profile" "$REPO_ROOT/bash/.bash_profile"
-    check_link "$HOME/.gitconfig" "$REPO_ROOT/git/.gitconfig"
-    check_link "$HOME/.gitignore_global" "$REPO_ROOT/git/.gitignore_global"
-    check_link "$HOME/.config/bash/pacman.sh" "$REPO_ROOT/bash-arch/.config/bash/pacman.sh"
-    check_link "$HOME/.config/opencode/opencode.jsonc" "$REPO_ROOT/opencode/.config/opencode/opencode.jsonc"
-    check_link "$HOME/.config/opencode/AGENTS.md" "$REPO_ROOT/opencode/.config/opencode/AGENTS.md"
-    check_link "$HOME/.config/opencode/dcp.jsonc" "$REPO_ROOT/opencode/.config/opencode/dcp.jsonc"
-    check_link "$HOME/.config/opencode/opencode.omniroute.example.jsonc" "$REPO_ROOT/opencode/.config/opencode/opencode.omniroute.example.jsonc"
+    local pkg base file rel target
 
-    if is_omarchy || [[ -L "$HOME/.config/hypr/bindings.lua" ]]; then
-        check_link "$HOME/.config/hypr/bindings.lua" "$REPO_ROOT/hypr/.config/hypr/bindings.lua"
-    else
-        info "hypr package is Omarchy-specific and not deployed; skipping its link check."
-    fi
+    for pkg in home .config; do
+        if [[ "$pkg" == home ]]; then
+            base="$HOME"
+        else
+            base="$HOME/.config"
+        fi
+        while IFS= read -r -d '' file; do
+            rel="${file#"$REPO_ROOT/$pkg"/}"
+            target="$base/$rel"
 
-    if [[ -L "$HOME/.zshrc" ]]; then
-        check_link "$HOME/.zshenv" "$REPO_ROOT/zsh/.zshenv"
-        check_link "$HOME/.zprofile" "$REPO_ROOT/zsh/.zprofile"
-        check_link "$HOME/.zshrc" "$REPO_ROOT/zsh/.zshrc"
-        local module
-        for module in options history completion keybindings prompt; do
-            check_link "$HOME/.config/zsh/config/$module.zsh" "$REPO_ROOT/zsh/.config/zsh/config/$module.zsh"
-        done
-    else
-        info "zsh package is not deployed; skipping its link checks."
-    fi
+            if [[ "$pkg" == .config && ( "$rel" == hypr || "$rel" == hypr/* ) ]]; then
+                if [[ -L "$target" ]]; then
+                    check_link "$target" "$file"
+                else
+                    info "hypr es opcional y no está desplegado; se omite su comprobación."
+                fi
+                continue
+            fi
+            if [[ "$pkg" == .config && "$rel" == git/delta.gitconfig ]]; then
+                if have delta || [[ -L "$target" ]]; then
+                    check_link "$target" "$file"
+                else
+                    info "delta no está instalado; se omite git/delta.gitconfig."
+                fi
+                continue
+            fi
+            check_link "$target" "$file"
+        done < <(find "$REPO_ROOT/$pkg" -type f -print0)
+    done
 
-    if have delta; then
-        check_link "$HOME/.config/git/delta.gitconfig" "$REPO_ROOT/git-delta/.config/git/delta.gitconfig"
+    # Metadatos únicamente: el estado runtime de OpenCode nunca se lee ni se copia.
+    if [[ -e "$HOME/.config/opencode/service.json" && -L "$HOME/.config/opencode/service.json" ]]; then
+        fail "~/.config/opencode/service.json no debe ser un enlace simbólico."
     fi
 }
 
 main() {
-    log "Verifying dotfiles ($([[ "$REPO_ONLY" == 1 ]] && echo 'repository only' || echo 'deployed'))."
+    log "Verificando dotfiles ($([[ "$REPO_ONLY" == 1 ]] && echo 'solo repositorio' || echo 'despliegue'))."
 
     check_syntax
     check_stow_structure
     check_stow_simulation
+    check_repo_hygiene
     check_shell_config
     check_zsh_config
     check_portability
     check_git
     check_secrets
     check_opencode
-    check_mise_tools
+    check_ghostty
 
     if (( REPO_ONLY )); then
-        check_omarchy
-        log "Repository checks finished."
+        log "Comprobaciones de repositorio finalizadas."
     else
         check_system
-        check_omarchy
         check_starship
         check_apps
         check_links
-        log "Deployment checks finished."
+        log "Comprobaciones de despliegue finalizadas."
     fi
 
     if (( failures > 0 )); then
-        die "Verification finished with $failures problem(s) and $skips skipped check(s)."
+        die "Verificación finalizada con $failures problema(s) y $skips comprobación(es) omitida(s)."
     fi
-    log "All executed checks passed ($skips skipped)."
+    log "Todas las comprobaciones ejecutadas pasaron ($skips omitidas)."
 }
 
 main "$@"
