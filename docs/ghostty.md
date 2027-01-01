@@ -23,16 +23,23 @@ Preferencias principales:
   `gtk-single-instance = true` y atajos personales.
 - Tema: `theme = dankcolors`.
 
-## Tema local
+## Tema local y respaldo versionado
 
-El tema `~/.config/ghostty/themes/dankcolors` es un archivo local generado por
-el entorno gráfico. No se copia al repositorio, no se versiona y no se administra
-con Stow. Si el entorno lo regenera, Ghostty lo toma al iniciar sin modificar el
-repositorio.
+El tema activo `~/.config/ghostty/themes/dankcolors` es un archivo local
+generado por el entorno gráfico. No se administra con Stow ni se enlaza al
+repositorio. Si el entorno lo regenera, Ghostty lo toma al iniciar y el
+repositorio no cambia.
 
-En otra máquina Arch/CachyOS que no tenga ese tema local, `theme = dankcolors`
-no resolverá hasta crear un tema con ese nombre o adaptar el archivo en esa
-máquina.
+El repositorio conserva un respaldo del tema en `assets/ghostty/dankcolors`.
+`scripts/deploy-dotfiles.sh` (y por lo tanto `./install`) lo copia como archivo
+regular de modo `644` en `~/.config/ghostty/themes/dankcolors` sólo si ese
+archivo no existe; si existe, aunque sea un enlace, no lo modifica. El respaldo
+proviene del blob histórico de `e8e5c3e` y coincide byte a byte con el tema
+local verificado el 2026-12-31.
+
+En otra máquina Arch/CachyOS, el despliegue crea el tema de respaldo si falta y
+`theme = dankcolors` resuelve sin depender de un archivo previo. Si el entorno
+local genera después su propio tema, los despliegues posteriores lo preservan.
 
 ## Fragmento auxiliar
 

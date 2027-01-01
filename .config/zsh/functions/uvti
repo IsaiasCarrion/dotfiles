@@ -1,0 +1,2 @@
+emulate -L zsh
+uv tool install "$@"

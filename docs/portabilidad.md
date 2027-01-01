@@ -19,9 +19,9 @@ Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
 - `.config/opencode/`: configuración portable de OpenCode; el estado local
   (`service.json`, sesiones, caché) queda fuera del repositorio.
 - `.config/ghostty/config.ghostty`: configuración personal de Ghostty con
-  `command = /usr/bin/zsh -l` y `theme = dankcolors`. Es portable con matices:
-  requiere un tema local `~/.config/ghostty/themes/dankcolors` y la ruta de Zsh
-  de Arch/CachyOS.
+  `command = /usr/bin/zsh -l` y `theme = dankcolors`. Incluye el respaldo
+  versionado `assets/ghostty/dankcolors`; el despliegue lo instala si falta el
+  tema local. La ruta `/usr/bin/zsh` es la de Arch/CachyOS.
 - `.config/hypr/bindings.lua`: opcional, sólo se despliega con `--with-hypr`.
 - Los archivos versionados no deben contener rutas `/home/<usuario>` ni
   secretos.
@@ -31,7 +31,9 @@ Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
 - Entorno gráfico local (Niri y componentes asociados), greetd y archivos
   generados: fuera de Stow y del repositorio.
 - Temas y configuraciones generadas por aplicaciones, incluidas las de
-  `~/.config/ghostty/themes/`, GTK u otras herramientas.
+  `~/.config/ghostty/themes/`, GTK u otras herramientas. El tema activo de
+  Ghostty queda fuera de Stow; el respaldo versionado en `assets/ghostty/` sólo
+  se copia si falta y nunca sobrescribe el archivo local.
 - Kernel CachyOS, GPU NVIDIA/AMD, bootloader y particiones: fuera de alcance.
 - Archivos privados locales: `~/.gitconfig.local`,
   `~/.config/zsh/local.zsh`, `~/.bashrc.local`.
@@ -48,9 +50,9 @@ Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
    # Sólo tras revisar conflictos y autorizar:
    ./scripts/deploy-dotfiles.sh --apply --yes
    ```
-2. Si no existe el tema local `dankcolors`, Ghostty no resolverá
-   `theme = dankcolors` hasta crear un tema con ese nombre o adaptar el archivo
-   en esa máquina. El tema no se copia al repositorio.
+2. Si no existe el tema local `dankcolors`, el despliegue copia el respaldo
+   versionado `assets/ghostty/dankcolors` como archivo regular y `theme =
+   dankcolors` resuelve. Si ya existe un tema local, se preserva intacto.
 3. `hypr/bindings.lua` se omite salvo `--with-hypr`; `git/delta.gitconfig` se
    omite si `delta` no existe.
 4. Mantener `--no-folding` para que los directorios reales de `$HOME` no
@@ -63,7 +65,8 @@ Reglas obligatorias: [`../AGENTS.md`](../AGENTS.md). Mapa técnico:
 
 ## Validación
 
-- `./scripts/test.sh`: pruebas offline en HOMEs temporales.
+- `./scripts/test.sh`: pruebas offline en HOMEs temporales, sin descargar ni
+  compilar herramientas; si falta una herramienta se informa `NOT TESTED`.
 - `./scripts/verify.sh --repo`: repositorio y simulación Stow.
 - `./scripts/verify.sh`: enlaces reales, sistema, Starship, apps, Ghostty y
   OpenCode.

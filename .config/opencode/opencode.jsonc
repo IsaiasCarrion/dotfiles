@@ -1,0 +1,35 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // No fijar un modelo personal aquí: se conserva la preferencia local.
+  // DCP se omite hasta demostrar compatibilidad y beneficio en OpenCode 2.6.7.
+  "tool_output": {
+    "max_lines": 1200,
+    "max_bytes": 32768
+  },
+  "compaction": {
+    "auto": true,
+    "keep": { "tokens": 12000 },
+    "buffer": "15%"
+  },
+  "watcher": {
+    "ignore": [
+      ".git/**",
+      "node_modules/**",
+      "dist/**",
+      "build/**",
+      "target/**",
+      ".cache/**",
+      ".venv/**",
+      "venv/**",
+      "__pycache__/**",
+      "*.log"
+    ]
+  },
+  "permissions": [
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "sudo *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "ask" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" }
+  ]
+}

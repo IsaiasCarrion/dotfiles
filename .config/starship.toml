@@ -1,0 +1,78 @@
+# ~/.config/starship.toml — Starship prompt (gestionado por dotfiles/.config vía Stow).
+# Configuración KISS: sin iconos que dependan de fuentes especiales.
+
+"$schema" = "https://starship.rs/config-schema.json"
+
+# Prompt en una sola línea; el estado de error va a la derecha como en el prompt nativo.
+add_newline = false
+format = """
+$directory\
+$git_branch\
+$git_status\
+$python\
+$nodejs\
+$bun\
+$deno\
+$rust\
+$golang\
+$cmd_duration\
+$character"""
+right_format = "$status"
+
+[directory]
+truncation_length = 3
+truncate_to_repo = true
+style = "bold cyan"
+
+[git_branch]
+format = " [$branch]($style)"
+style = "bold purple"
+
+[git_status]
+format = "([$all_status$ahead_behind]($style) )"
+style = "bold red"
+
+[cmd_duration]
+min_time = 500
+format = " took [$duration]($style)"
+style = "bold yellow"
+
+[status]
+disabled = false
+format = "[exit $status]($style) "
+style = "bold red"
+
+[character]
+success_symbol = "[>](bold green)"
+error_symbol = "[>](bold red)"
+vimcmd_symbol = "[<](bold green)"
+
+[python]
+symbol = "py "
+format = "[$symbol$version]($style) "
+style = "bold yellow"
+
+[nodejs]
+symbol = "node "
+format = "[$symbol$version]($style) "
+style = "bold green"
+
+[bun]
+symbol = "bun "
+format = "[$symbol$version]($style) "
+style = "bold white"
+
+[deno]
+symbol = "deno "
+format = "[$symbol$version]($style) "
+style = "bold white"
+
+[rust]
+symbol = "rs "
+format = "[$symbol$version]($style) "
+style = "bold red"
+
+[golang]
+symbol = "go "
+format = "[$symbol$version]($style) "
+style = "bold cyan"

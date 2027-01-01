@@ -122,8 +122,11 @@ No se versionan ni enlazan:
 
 - Configuración y archivos generados del entorno gráfico local (Niri, greetd,
   temas y estado asociado).
-- `~/.config/ghostty/themes/dankcolors` y el archivo local
-  `~/.config/ghostty/config` cuando existe.
+- El tema activo `~/.config/ghostty/themes/dankcolors` y el archivo local
+  `~/.config/ghostty/config` cuando existe. El respaldo versionado
+  `assets/ghostty/dankcolors` no se enlaza con Stow: `deploy-dotfiles.sh` lo
+  copia como archivo regular sólo si falta el tema activo y nunca lo
+  sobrescribe.
 - `~/.config/opencode/service.json`, `auth.json`, sesiones, logs y caché. Los
   cuatro archivos versionados de `.config/opencode/` sí se enlazan de forma
   individual; `~/.config/opencode/` sigue siendo un directorio real.
@@ -214,6 +217,10 @@ OpenCode y demás módulos. Los archivos locales no gestionados, como
 | `20261230-080316` | `.bashrc`, `.bash_profile` y `.gitconfig` locales movidos durante el despliegue real; manifiesto SHA-256 verificado |
 | `20261230-090152-task05c-files` | archivos editados al inicio de la Tarea 05C; manifiesto SHA-256 verificado |
 | `20261230-092452-task05c-pre-filter-worktree` | archivos de trabajo (sin `.git` ni historia) previos al saneamiento Git; manifiesto SHA-256 verificado |
+| `20261231-221159-task-master-audit` | scripts y documentación previos a la auditoría del 2026-12-31; manifiesto SHA-256 verificado |
+| `20261231-221342-task-master-gitconfig` | `home/.gitconfig` y `scripts/test.sh` previos a retirar la identidad Git del repositorio; manifiesto SHA-256 verificado |
+| `20261231-233511-task-ghostty-portability` | scripts, configuración de Ghostty y documentación previos al respaldo versionado del tema; manifiesto SHA-256 verificado |
+| `20261231-234215-task-eof-whitespace` | `home/.bash_profile`, `home/.bashrc` y `home/.zshrc` antes de quitar líneas vacías finales; manifiesto SHA-256 verificado |
 
 `~/.dotfiles-backup/LATEST` apunta a `20261230-080316`, el último backup
 verificado del despliegue. Los backups posteriores de archivos y metadatos no

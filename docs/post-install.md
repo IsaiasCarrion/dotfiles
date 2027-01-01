@@ -68,7 +68,8 @@ sudo systemctl enable --now bluetooth
 
 - El shell de login se configura fuera de este repositorio.
 - Ghostty usa `.config/ghostty/config.ghostty` y un tema local
-  `~/.config/ghostty/themes/dankcolors`.
+  `~/.config/ghostty/themes/dankcolors`; si falta, el despliegue instala el
+  respaldo versionado `assets/ghostty/dankcolors` sin sobrescribir uno existente.
 - Verificar con `ghostty +validate-config`.
 
 ## GitHub CLI

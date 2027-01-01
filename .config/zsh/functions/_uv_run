@@ -1,0 +1,16 @@
+emulate -L zsh
+local action=$1
+shift
+if (( $# == 0 )); then
+  print -u2 "Uso: uv${action[1]} <paquete>"
+  return 1
+fi
+if (( ! $+commands[uv] )); then
+  print -u2 'uv no está instalado.'
+  return 127
+fi
+if [[ -z ${VIRTUAL_ENV:-} ]]; then
+  print -u2 'Activá un entorno virtual primero con v.'
+  return 1
+fi
+uv pip "$action" "$@"

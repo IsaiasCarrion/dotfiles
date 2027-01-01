@@ -1,0 +1,51 @@
+emulate -L zsh
+if (( $# < 1 )); then
+  print -u2 'Uso: gpush "mensaje del commit"'
+  return 1
+fi
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  print -u2 'No estás dentro de un repositorio Git.'
+  return 1
+fi
+
+local branch remote answer
+branch=$(git branch --show-current) || return 1
+if [[ -z $branch ]]; then
+  print -u2 'No se pudo determinar la rama actual.'
+  return 1
+fi
+
+remote=$(git config --get "branch.${branch}.remote")
+remote=${remote:-origin}
+if ! git remote get-url "$remote" >/dev/null 2>&1; then
+  print -u2 "No existe el remoto: $remote"
+  return 1
+fi
+
+print 'Estado actual:'
+git --no-pager status -sb
+
+print -n '¿Agregar TODO (git add --all) y commitear? [y/N]: '
+read -r answer
+case ${answer:l} in
+  y|yes|s|si) ;;
+  *) print 'Cancelado. No se modificó nada.'; return 0 ;;
+esac
+
+git add --all || return 1
+git commit -m "$1" || {
+  print -u2 'Commit cancelado o sin cambios.'
+  return 1
+}
+
+print
+print 'Último commit:'
+git --no-pager log -1 --oneline --stat
+printf '\nRama: %s\nRemote: %s\nPush a: %s/%s\n\n' "$branch" "$remote" "$remote" "$branch"
+
+print -n '¿Continuar con el push? [y/N]: '
+read -r answer
+case ${answer:l} in
+  y|yes|s|si) git push "$remote" "$branch" ;;
+  *) print 'Push cancelado. El commit local se conserva.' ;;
+esac

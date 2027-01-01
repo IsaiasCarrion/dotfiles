@@ -1,0 +1,19 @@
+emulate -L zsh
+local venv
+if [[ -n ${1:-} ]]; then
+  venv="$HOME/venvs/$1"
+  if [[ -f "$venv/bin/activate" ]]; then
+    source "$venv/bin/activate"
+    return 0
+  fi
+  print -u2 "Entorno no encontrado: $venv"
+  return 1
+fi
+for venv in venv .venv; do
+  if [[ -f "$venv/bin/activate" ]]; then
+    source "$venv/bin/activate"
+    return 0
+  fi
+done
+print -u2 'No se encontró venv ni .venv.'
+return 1

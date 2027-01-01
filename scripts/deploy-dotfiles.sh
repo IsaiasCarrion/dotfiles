@@ -8,6 +8,8 @@
 #     ~/.dotfiles-backup/<timestamp>/ (nunca se borran).
 #   * `hypr` es opcional y solo se incluye con --with-hypr.
 #   * `git/delta.gitconfig` solo se incluye si el binario `delta` existe.
+#   * Si falta ~/.config/ghostty/themes/dankcolors, instala el respaldo
+#     versionado assets/ghostty/dankcolors sin sobrescribir un tema local.
 #   * El paquete legado `opencode/` de la raíz nunca se despliega.
 
 # shellcheck disable=SC1091
@@ -32,6 +34,8 @@ Opciones:
 Paquetes desplegados: `home` -> $HOME y `.config` -> ~/.config con enlaces
 individuales (--no-folding). Dentro de `.config`, `hypr/` se omite salvo
 --with-hypr y `git/delta.gitconfig` se omite si `delta` no está instalado.
+Si falta ~/.config/ghostty/themes/dankcolors, instala el respaldo versionado
+sin sobrescribir un tema local existente.
 El paquete legado `opencode/` no se despliega. No se modifica el shell de login.
 EOF
 }
@@ -55,6 +59,24 @@ done
 
 DRY_RUN=$(( APPLY ? 0 : 1 ))
 export DRY_RUN
+
+install_ghostty_fallback() {
+    local asset="$REPO_ROOT/assets/ghostty/dankcolors"
+    local theme="$HOME/.config/ghostty/themes/dankcolors"
+
+    [[ -f "$asset" ]] || die "Falta el tema de respaldo de Ghostty: ${asset#"$REPO_ROOT"/}"
+    if [[ -e "$theme" || -L "$theme" ]]; then
+        info "Tema local de Ghostty presente; se preserva ${theme/#$HOME/~}."
+        return 0
+    fi
+    if (( DRY_RUN )); then
+        info "Simulación: se instalaría ${theme/#$HOME/~} desde ${asset#"$REPO_ROOT"/}."
+        return 0
+    fi
+    install -Dm644 -- "$asset" "$theme" ||
+        die "No se pudo instalar el tema de respaldo de Ghostty en ${theme/#$HOME/~}."
+    info "Tema de respaldo de Ghostty instalado en ${theme/#$HOME/~} (fuera de Stow)."
+}
 
 main() {
     if ! have stow; then
@@ -187,6 +209,7 @@ main() {
     if ! have stow; then
         info "Simulación: se ejecutaría stow -v -t \"$HOME\" home"
         info "Simulación: se ejecutaría stow -v ${ignore[*]} -t \"$HOME/.config\" .config"
+        install_ghostty_fallback
         log "Paso de despliegue finalizado (solo simulación)."
         return 0
     fi
@@ -214,6 +237,8 @@ main() {
         stow -v -t "$HOME" home || die "Stow falló para home; revisá la salida anterior."
         stow -v "${ignore[@]}" -t "$HOME/.config" .config || die "Stow falló para .config; revisá la salida anterior."
     fi
+
+    install_ghostty_fallback
 
     info "hypr/delta se omitieron salvo que estuvieran habilitados. No se tocó el shell de login."
     log "Paso de despliegue finalizado."

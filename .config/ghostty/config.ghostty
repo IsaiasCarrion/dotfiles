@@ -1,0 +1,51 @@
+# ~/.config/ghostty/config.ghostty
+# Fuente canónica: ~/dotfiles/.config/ghostty/config.ghostty
+# Preferencias personales y opciones de escritorio.
+# El tema activo (themes/dankcolors) es local; si falta, el despliegue instala
+# el respaldo versionado assets/ghostty/dankcolors sin sobrescribirlo.
+
+# Shell: Zsh de login mientras la shell de login del usuario se migra.
+command = /usr/bin/zsh -l
+
+# Apariencia y tipografía
+font-family = GoogleSansCode Nerd Font
+font-size = 11
+window-theme = ghostty
+window-decoration = false
+window-padding-x = 10
+window-padding-y = 8
+background-opacity = 1.0
+# Radio de desenfoque de fondo (Ghostty 1.4 usa background-blur).
+background-blur = 32
+
+# Cursor y comportamiento
+cursor-style = block
+cursor-style-blink = false
+mouse-hide-while-typing = true
+copy-on-select = false
+confirm-close-surface = false
+app-notifications = false
+scrollback-limit-lines = 10000
+
+# UI de splits y pestañas
+unfocused-split-opacity = 0.7
+unfocused-split-fill = #44464f
+gtk-titlebar = false
+gtk-single-instance = true
+
+# Integración de shell
+shell-integration = detect
+shell-integration-features = no-cursor,sudo,title
+
+# Tema (el archivo local en ~/.config/ghostty/themes/dankcolors tiene prioridad)
+theme = dankcolors
+
+# Atajos
+keybind = ctrl+shift+n=new_window
+keybind = ctrl+t=new_tab
+keybind = ctrl+plus=increase_font_size:1
+keybind = ctrl+minus=decrease_font_size:1
+keybind = ctrl+zero=reset_font_size
+keybind = shift+enter=text:\n
+keybind = super+c=copy_to_clipboard
+keybind = super+v=paste_from_clipboard

@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# install — instalador integral e idempotente para Arch Linux y derivados.
+#
+# Orquesta, en una sola ejecución:
+#   1. detección de Arch Linux / derivados
+#   2. detección de paquetes faltantes desde packages/*.txt
+#   3. instalación con Pacman (sin --noconfirm; confirma antes de actualizar)
+#   4. respaldo de conflictos de $HOME
+#   5. preparación segura de configuraciones locales
+#   6. despliegue con GNU Stow (home y .config)
+#   7. validación final
+#
+# No administra el escritorio ni el shell de login. No sobrescribe archivos
+# runtime locales (service.json, auth.json, temas generados, overrides privados).
+
+# shellcheck disable=SC1091
+source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/scripts/lib.sh"
+export DRY_RUN ASSUME_YES
+
+usage() {
+    cat <<'USAGE'
+Uso: ./install [opciones]
+
+Instala y despliega las configuraciones personales en Arch Linux o derivados.
+Es idempotente: omite paquetes ya instalados y enlaces ya correctos.
+
+Opciones:
+  --dry-run     Simular todo sin modificar el sistema ni $HOME.
+  --with-hypr   Incluir el módulo opcional de Hyprland en el despliegue.
+  -h, --help    Mostrar esta ayuda.
+
+Por defecto aplica los cambios reales:
+  1. Detecta paquetes faltantes de packages/base.txt, common.txt y apps.txt.
+  2. Si faltan paquetes, consulta su disponibilidad oficial y explica que
+     `pacman -Syu` actualiza el sistema completo antes de pedir confirmación.
+  3. Instala solo los faltantes con Pacman, sin usar --noconfirm.
+  4. Detecta y respalda conflictos de $HOME en ~/.dotfiles-backup/<timestamp>/.
+  5. Prepara directorios locales sin sobrescribir configuraciones privadas.
+  6. Despliega `home` -> $HOME y `.config` -> ~/.config con GNU Stow.
+  7. Ejecuta la validación final (scripts/verify.sh).
+
+Con --dry-run no se ejecuta Pacman, no se crean backups ni enlaces y se usa
+scripts/verify.sh --repo. `hypr` se omite salvo --with-hypr. `delta` solo se
+enlaza si el binario está instalado.
+USAGE
+}
+
+DRY_RUN=0
+WITH_HYPR=0
+
+while (($#)); do
+    case "$1" in
+        --dry-run) DRY_RUN=1 ;;
+        --with-hypr) WITH_HYPR=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) die "Opción desconocida: $1" ;;
+    esac
+    shift
+done
+
+MISSING_PACKAGES=()
+
+collect_missing_manifest() {
+    local manifest="$1"
+    local pkg
+    while IFS= read -r pkg; do
+        [[ -n "$pkg" ]] || continue
+        pkg_installed "$pkg" || MISSING_PACKAGES+=("$pkg")
+    done < <(manifest_packages "$REPO_ROOT/$manifest")
+}
+
+detect_missing_packages() {
+    local pkg
+    collect_missing_manifest packages/base.txt
+    collect_missing_manifest packages/common.txt
+    collect_missing_manifest packages/apps.txt
+
+    if ((${#MISSING_PACKAGES[@]} == 0)); then
+        info "Todos los paquetes requeridos ya están instalados; no se ejecuta Pacman."
+        return 0
+    fi
+
+    for pkg in "${MISSING_PACKAGES[@]}"; do
+        pkg_available "$pkg" ||
+            die "Paquete no disponible en los repositorios oficiales configurados: $pkg"
+    done
+
+    log "Paquetes faltantes (${#MISSING_PACKAGES[@]}): ${MISSING_PACKAGES[*]}"
+    info "Se usarán solo repositorios oficiales de Arch; no se usa AUR."
+    info "Para actualizar el sistema completo se usaría: sudo pacman -Syu"
+    info "Para instalar los faltantes: sudo pacman -S --needed -- ${MISSING_PACKAGES[*]}"
+    info "pacman -Syu actualiza el sistema completo y puede requerir reinicio; no se ejecuta solo."
+}
+
+install_missing_packages() {
+    if ((${#MISSING_PACKAGES[@]} == 0)); then
+        return 0
+    fi
+
+    if (( DRY_RUN )); then
+        info "[simulación] sudo pacman -Syu (solo si se confirma la actualización completa)"
+        info "[simulación] sudo pacman -S --needed -- ${MISSING_PACKAGES[*]}"
+        return 0
+    fi
+
+    if confirm "¿Actualizar el sistema completo con pacman -Syu ahora?"; then
+        sudo_run pacman -Syu ||
+            die "La actualización del sistema con Pacman falló; no se continuará al despliegue."
+    else
+        info "Se omite la actualización completa; se intentará instalar solo los paquetes faltantes."
+    fi
+
+    sudo_run pacman -S --needed -- "${MISSING_PACKAGES[@]}" ||
+        die "La instalación de paquetes con Pacman falló; no se continuará al despliegue."
+    info "Paquetes faltantes instalados."
+}
+
+prepare_local_configs() {
+    log "Preparación de configuraciones locales"
+    local -a dirs=(
+        "$HOME/.config"
+        "$HOME/.local/share"
+        "$HOME/.local/state"
+        "$HOME/.cache"
+    )
+    local dir
+    for dir in "${dirs[@]}"; do
+        if (( DRY_RUN )); then
+            info "[simulación] mkdir -p ${dir/#$HOME/~}"
+        else
+            mkdir -p -- "$dir"
+        fi
+    done
+
+    # Solo metadatos de existencia: nunca leer, copiar ni modificar estos archivos.
+    local path
+    for path in \
+        "$HOME/.gitconfig.local" \
+        "$HOME/.config/zsh/local.zsh" \
+        "$HOME/.bashrc.local" \
+        "$HOME/.config/opencode/service.json"; do
+        if [[ -e "$path" || -L "$path" ]]; then
+            info "Se preserva ${path/#$HOME/~} (sin modificar)."
+        else
+            info "No existe ${path/#$HOME/~}; se deja sin crear para no inventar configuración local."
+        fi
+    done
+
+    local theme="$HOME/.config/ghostty/themes/dankcolors"
+    if [[ -e "$theme" || -L "$theme" ]]; then
+        info "Se preserva ${theme/#$HOME/~} (sin modificar)."
+    else
+        info "No existe ${theme/#$HOME/~}; el despliegue instalará el respaldo versionado si sigue faltando."
+    fi
+}
+
+deploy_stage() {
+    local mode="$1"
+    local -a args=("$mode")
+    if (( WITH_HYPR )); then
+        args+=(--with-hypr)
+    fi
+    "$REPO_ROOT/scripts/deploy-dotfiles.sh" "${args[@]}"
+}
+
+main() {
+    require_arch
+    require_cmd bash
+    require_cmd pacman
+
+    log "Instalador de dotfiles para Arch Linux"
+    info "repositorio: $REPO_ROOT"
+    info "sistema:     $(os_release_field PRETTY_NAME || echo desconocido)"
+    info "modo:        $([[ "$DRY_RUN" == 1 ]] && echo 'simulación (sin cambios)' || echo 'aplicación real')"
+    if (( WITH_HYPR )); then
+        info "hypr:        incluido (--with-hypr)"
+    else
+        info "hypr:        omitido (opcional; usar --with-hypr)"
+    fi
+
+    log "Paso 1/7: detección de sistema"
+    info "Arch Linux compatible detectado ($(os_release_field PRETTY_NAME || echo desconocido))."
+
+    log "Paso 2/7: detección de paquetes faltantes"
+    detect_missing_packages
+
+    log "Paso 3/7: instalación de paquetes con Pacman"
+    install_missing_packages
+
+    log "Paso 4/7: respaldo de conflictos"
+    if (( DRY_RUN )); then
+        deploy_stage --dry-run --backup-only ||
+            die "La simulación del respaldo de conflictos falló."
+    else
+        deploy_stage --apply --backup-only ||
+            die "El respaldo de conflictos falló; no se continuará al despliegue."
+    fi
+
+    log "Paso 5/7: preparación de configuraciones locales"
+    prepare_local_configs
+
+    log "Paso 6/7: despliegue con GNU Stow"
+    if (( DRY_RUN )); then
+        deploy_stage --dry-run ||
+            die "La simulación Stow falló; revisá la salida anterior."
+    else
+        deploy_stage --apply ||
+            die "El despliegue Stow falló; revisá la salida anterior."
+    fi
+
+    log "Paso 7/7: validación final"
+    if (( DRY_RUN )); then
+        "$REPO_ROOT/scripts/verify.sh" --repo ||
+            die "La validación del repositorio falló en simulación."
+        info "Simulación finalizada: no se modificó el sistema ni $HOME."
+    else
+        "$REPO_ROOT/scripts/verify.sh" ||
+            die "La validación final del despliegue falló."
+        info "Instalación y despliegue finalizados correctamente."
+    fi
+}
+
+main "$@"

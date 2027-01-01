@@ -24,8 +24,9 @@ Linux o CachyOS recién instalado sin duplicar lo que administra el sistema.
    ```
 
 No es necesario respaldar temas, escritorios ni configuraciones generadas: se
-regeneran fuera del repositorio. Sí hay que conservar los archivos privados que
-no se versionan.
+regeneran fuera del repositorio. El respaldo del tema de Ghostty viaja en
+`assets/ghostty/dankcolors`. Sí hay que conservar los archivos privados que no
+se versionan.
 
 ## 2. Clonar el repositorio
 
@@ -66,8 +67,9 @@ Antes de desplegar, recuperar desde el backup o desde el equipo anterior:
 - `~/.bashrc.local`: preferencias privadas de Bash.
 - Runtime de OpenCode: `~/.config/opencode/service.json`, `auth.json`,
   sesiones y caché, siempre fuera del repositorio.
-- Tema local de Ghostty en `~/.config/ghostty/themes/dankcolors` si se usa
-  `theme = dankcolors`.
+- Tema activo local de Ghostty en `~/.config/ghostty/themes/dankcolors`, si se
+  quiere conservar una personalización generada. Si falta, el despliegue copia
+  el respaldo versionado `assets/ghostty/dankcolors`.
 
 No copiar secretos dentro de `~/dotfiles`.
 

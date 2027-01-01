@@ -577,6 +577,7 @@ check_opencode() {
 
 check_ghostty() {
     local config="$REPO_ROOT/.config/ghostty/config.ghostty"
+    local fallback="$REPO_ROOT/assets/ghostty/dankcolors"
 
     if [[ ! -f "$config" ]]; then
         fail "Falta .config/ghostty/config.ghostty."
@@ -584,6 +585,13 @@ check_ghostty() {
     fi
     if [[ -e "$REPO_ROOT/ghostty" ]]; then
         fail "El repositorio todavía contiene un paquete ghostty/."
+    fi
+    if [[ ! -f "$fallback" ]]; then
+        fail "Falta el tema de respaldo de Ghostty: assets/ghostty/dankcolors."
+    elif [[ -e "$REPO_ROOT/.config/ghostty/themes/dankcolors" ]]; then
+        fail "El tema local de Ghostty no debe estar dentro del paquete Stow .config."
+    else
+        info "Tema de respaldo de Ghostty presente y fuera del paquete Stow .config."
     fi
     local hits
     hits="$(grep -RInE '^[[:space:]]*(background|foreground|palette|cursor-color|selection-background|selection-foreground|theme|window-theme)[[:space:]]*=' \

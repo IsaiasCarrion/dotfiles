@@ -8,8 +8,8 @@ para el despliegue de enlaces individuales.
 > `~/dotfiles/.config/`. Reglas obligatorias para agentes:
 > [AGENTS.md](AGENTS.md). Mapa técnico: [docs/architecture.md](docs/architecture.md).
 > Estado verificado: [docs/inventory.md](docs/inventory.md). El escritorio
-> gráfico, sus temas generados y el shell de login quedan fuera de este
-> repositorio.
+> gráfico, el tema activo generado y el shell de login quedan fuera de este
+> repositorio; Ghostty conserva un respaldo versionado del tema.
 
 ## Arquitectura
 
@@ -35,6 +35,7 @@ para el despliegue de enlaces individuales.
 │   ├── starship.toml             # configuración canónica de Starship
 │   └── zsh/                      # módulos, aliases, funciones, integraciones
 ├── install                       # instalador integral (paquetes, backup, Stow, verificación)
+├── assets/ghostty/dankcolors     # respaldo del tema si falta el archivo local
 ├── opencode/                     # paquete legado; no se despliega ni modifica
 ├── .agents/skills/               # skills del repositorio (documentación ES)
 ├── docs/                         # documentación técnica en español
@@ -117,9 +118,10 @@ cd ~/dotfiles
 ## Ghostty
 
 - Configuración canónica: `.config/ghostty/config.ghostty`.
-- El tema `dankcolors` es un archivo local en
-  `~/.config/ghostty/themes/dankcolors`; no se versiona ni se administra con
-  Stow.
+- El tema activo `dankcolors` vive en `~/.config/ghostty/themes/dankcolors`,
+  fuera de Stow. El repositorio guarda un respaldo en
+  `assets/ghostty/dankcolors`; el despliegue lo copia como archivo regular sólo
+  si falta y nunca sobrescribe un tema local existente.
 - `.config/ghostty/personal.conf` es un fragmento auxiliar para un archivo
   local `~/.config/ghostty/config` editado por `scripts/ghostty-personal.sh`;
   no es la configuración activa.
@@ -138,6 +140,10 @@ con permisos `700`, manifiesto SHA-256 y verificación previa.
 | `20261230-080316` | archivos locales de `$HOME` en conflicto con Stow, respaldados durante el despliegue real; `LATEST` apunta aquí |
 | `20261230-090152-task05c-files` | archivos editados al inicio de la Tarea 05C; manifiesto SHA-256 verificado |
 | `20261230-092452-task05c-pre-filter-worktree` | archivos de trabajo (sin `.git` ni historia) previos al saneamiento Git; manifiesto SHA-256 verificado |
+| `20261231-221159-task-master-audit` | scripts y documentación previos a la auditoría del 2026-12-31; manifiesto SHA-256 verificado |
+| `20261231-221342-task-master-gitconfig` | `home/.gitconfig` y `scripts/test.sh` previos a retirar la identidad Git del repositorio; manifiesto SHA-256 verificado |
+| `20261231-233511-task-ghostty-portability` | scripts, configuración de Ghostty y documentación previos al respaldo versionado del tema; manifiesto SHA-256 verificado |
+| `20261231-234215-task-eof-whitespace` | `home/.bash_profile`, `home/.bashrc` y `home/.zshrc` antes de quitar líneas vacías finales; manifiesto SHA-256 verificado |
 
 Para retirar los enlaces gestionados, preservando el contenido del repositorio:
 
@@ -157,7 +163,7 @@ Detalle completo en [docs/stow.md](docs/stow.md).
 - [docs/inventory.md](docs/inventory.md): inventario y estado verificado.
 - [docs/stow.md](docs/stow.md): despliegue, exclusiones y rollback.
 - [docs/applications.md](docs/applications.md): paquetes y aplicaciones.
-- [docs/ghostty.md](docs/ghostty.md): Ghostty y tema local.
+- [docs/ghostty.md](docs/ghostty.md): Ghostty, tema local y respaldo versionado.
 - [docs/opencode.md](docs/opencode.md): configuración de OpenCode.
 - [docs/portabilidad.md](docs/portabilidad.md): portabilidad Arch/CachyOS.
 - [docs/cachyos-niri.md](docs/cachyos-niri.md): entorno local y límites.
@@ -173,12 +179,19 @@ Detalle completo en [docs/stow.md](docs/stow.md).
   Git por `REDACTED_REVOKED_AWS_CREDENTIAL` mediante `git-filter-repo`; la
   verificación sobre commits y todos los objetos no encuentra coincidencias
   `AKIA`. La limpieza local no alcanza remotos, forks ni clones; `origin`
-  conserva su URL configurada y no se hizo `fetch` ni `push`.
-- El instalador integral está validado con `./install --dry-run`; la
-  instalación real de paquetes faltantes (incluido `git-filter-repo`) requiere
-  ejecutar `./install` con confirmación y autenticación `sudo`, y no se ejecutó
-  durante esta validación.
-- `delta` no está instalado todavía: `git/delta.gitconfig` permanece en el
-  repositorio pero se omite del despliegue.
+  conserva su URL configurada y se publica con push normal sin force.
+- El instalador integral está validado con `./install --dry-run` y con dos
+  ejecuciones completas en un `HOME` temporal vacío; en la auditoría del
+  2026-12-31 todos los paquetes requeridos de `base`, `common` y `apps` están
+  instalados (incluidos `git-delta`, `git-filter-repo`, `uv`, `mise`, `rust`,
+  `podman` y `opencode`). No se ejecutó `./install` real sobre el sistema ni se
+  modificaron paquetes.
+- `scripts/test.sh` es offline: no descarga ni compila herramientas. Si falta
+  una herramienta, la prueba se informa como `NOT TESTED` (en esta validación
+  solo ShellCheck).
+- `delta` está instalado y `git/delta.gitconfig` está enlazado; si faltara,
+  el despliegue lo omitiría automáticamente.
+- La identidad Git no se versiona: `home/.gitconfig` no fija `user.name` ni
+  `user.email`; la configuración local va en `~/.gitconfig.local`.
 - Las configuraciones del escritorio gráfico y los archivos generados por
   aplicaciones quedan fuera de Stow.

@@ -57,7 +57,7 @@ instalador manual de paquetes; tampoco usa `--noconfirm`.
 
 | Aplicación | Paquete | Configuración en el repo | Notas |
 |---|---|---|---|
-| Ghostty | `ghostty` | `.config/ghostty/config.ghostty` | Terminal; tema local `dankcolors` fuera del repo |
+| Ghostty | `ghostty` | `.config/ghostty/config.ghostty`, `assets/ghostty/dankcolors` | Terminal; tema activo local fuera de Stow y respaldo copiado si falta |
 | Zsh | `zsh` | `home/.zshenv`, `.zprofile`, `.zshrc`, `.config/zsh/` | Shell interactivo modular |
 | Starship | `starship` | `.config/starship.toml` | Prompt; inicialización condicional en Zsh |
 | Zoxide | `zoxide` | sin archivo propio | Base en `$XDG_DATA_HOME` |

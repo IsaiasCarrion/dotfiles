@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # scripts/test.sh — pruebas offline del repositorio.
 #
-# Seguro por diseño: nunca despliega en el $HOME real. Cada prueba de despliegue
-# usa un HOME temporal bajo mktemp. Si stow no está instalado, puede descargarlo
-# en ese directorio temporal, sin tocar el sistema real.
+# Seguro por diseño: nunca despliega en el $HOME real ni accede a la red para
+# descargar herramientas. Cada prueba de despliegue usa un HOME temporal bajo
+# mktemp. Si falta una herramienta (por ejemplo stow), la prueba se informa
+# como NOT TESTED y no se descarga ni compila nada.
 
 # Las comillas simples en patrones grep/script contienen $ literal a propósito.
 # shellcheck disable=SC2016
@@ -21,7 +22,7 @@ SKIP=0
 
 ok()   { PASS=$((PASS + 1)); printf '  [ok]   %s\n' "$*"; }
 bad()  { FAIL=$((FAIL + 1)); printf '  [fallo] %s\n' "$*"; }
-skipped() { SKIP=$((SKIP + 1)); printf '  [omitido] %s\n' "$*"; }
+skipped() { SKIP=$((SKIP + 1)); printf '  [NOT TESTED] %s\n' "$*"; }
 
 assert_file() {
     if [[ -f "$1" ]]; then ok "$2"; else bad "$2"; fi
@@ -102,28 +103,7 @@ ensure_stow() {
         ok "stow disponible: $(stow --version | head -n1)"
         return 0
     fi
-
-    local archive="$TMPROOT/stow.tar.gz" dir prefix
-    if ! curl -fsSL --max-time 60 https://ftp.gnu.org/gnu/stow/stow-latest.tar.gz -o "$archive"; then
-        skipped "stow no está instalado y no se pudo descargar."
-        return 1
-    fi
-    if ! tar -xzf "$archive" -C "$TMPROOT"; then
-        skipped "No se pudo extraer GNU Stow."
-        return 1
-    fi
-    dir="$(find "$TMPROOT" -mindepth 1 -maxdepth 1 -type d -name 'stow-*' | head -n1)"
-    prefix="$TMPROOT/stow-prefix"
-    if [[ -z "$dir" || ! -x "$dir/configure" ]] || ! have make || ! have perl; then
-        skipped "GNU Stow necesita configure, make y perl para instalarse en un prefijo temporal."
-        return 1
-    fi
-    if ! (cd -- "$dir" && ./configure --prefix="$prefix" >/dev/null 2>&1 && make install >/dev/null 2>&1); then
-        skipped "No se pudo compilar GNU Stow en el directorio temporal."
-        return 1
-    fi
-    export PATH="$prefix/bin:$PATH"
-    ok "Usando GNU Stow temporal: $(stow --version | head -n1)"
+    return 1
 }
 
 section "Sintaxis Bash"
@@ -242,6 +222,9 @@ fi
 
 assert_no_path "$REPO_ROOT/ghostty" "no existe un paquete ghostty/."
 assert_file "$REPO_ROOT/.config/ghostty/config.ghostty" "existe la configuración canónica de Ghostty."
+assert_file "$REPO_ROOT/assets/ghostty/dankcolors" "existe el tema de respaldo de Ghostty."
+assert_no_path "$REPO_ROOT/.config/ghostty/themes/dankcolors" \
+    "el tema de respaldo de Ghostty queda fuera del paquete Stow .config."
 assert_file "$REPO_ROOT/.config/starship.toml" "existe la configuración canónica de Starship."
 assert_file "$REPO_ROOT/.config/ghostty/personal.conf" "existe el fragmento personal de Ghostty."
 assert_file "$REPO_ROOT/.config/hypr/bindings.lua" "existe el archivo personal de bindings de Hyprland."
@@ -348,8 +331,12 @@ if ensure_stow; then
         if grep -q '^LINK:' <<<"$sim_out" &&
             ! grep -Eq 'existing target|cannot stow|conflict' <<<"$sim_out" &&
             ! grep -q 'hypr/bindings.lua' <<<"$sim_out" &&
-            ! grep -q 'git/delta.gitconfig' <<<"$sim_out"; then
-            ok "stow --simulate enlaza home y .config sin hypr ni delta en un HOME vacío."
+            { have delta || ! grep -q 'git/delta.gitconfig' <<<"$sim_out"; }; then
+            if have delta; then
+                ok "stow --simulate enlaza home y .config sin hypr e incluye delta en un HOME vacío."
+            else
+                ok "stow --simulate enlaza home y .config sin hypr ni delta en un HOME vacío."
+            fi
         else
             bad "la salida de stow --simulate no fue la esperada."
             printf '%s\n' "$sim_out" >&2
@@ -359,7 +346,7 @@ if ensure_stow; then
         printf '%s\n' "$sim_out" >&2
     fi
 else
-    skipped "no se ejecutó la simulación Stow."
+    skipped "no se ejecutó la simulación Stow (stow no está instalado)."
 fi
 
 section "Despliegue en un HOME temporal"
@@ -384,6 +371,14 @@ if have stow; then
         "$REPO_ROOT/.config/ghostty/config.ghostty" "la configuración canónica de Ghostty está enlazada."
     assert_link_to "$dep_home/.config/ghostty/personal.conf" \
         "$REPO_ROOT/.config/ghostty/personal.conf" "el fragmento personal de Ghostty está enlazado."
+    if [[ -f "$dep_home/.config/ghostty/themes/dankcolors" &&
+        ! -L "$dep_home/.config/ghostty/themes/dankcolors" ]] &&
+        cmp -s "$REPO_ROOT/assets/ghostty/dankcolors" \
+            "$dep_home/.config/ghostty/themes/dankcolors"; then
+        ok "el tema de respaldo de Ghostty se copia como archivo regular si falta."
+    else
+        bad "el tema de respaldo de Ghostty no se instaló correctamente en el HOME temporal."
+    fi
     assert_no_path "$dep_home/.config/hypr/bindings.lua" \
         "los bindings opcionales de Hyprland no se despliegan por defecto."
     assert_link_to "$dep_home/.zshrc" "$REPO_ROOT/home/.zshrc" "~/.zshrc temporal enlaza al repositorio."
@@ -398,8 +393,9 @@ if have stow; then
 
     if HOME="$dep_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups" \
         "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/deploy2.log" 2>&1 &&
-        ! grep -q '^LINK:' "$TMPROOT/deploy2.log"; then
-        ok "el segundo despliegue es idempotente (no crea enlaces nuevos)."
+        ! grep -q '^LINK:' "$TMPROOT/deploy2.log" &&
+        grep -q 'Tema local de Ghostty presente' "$TMPROOT/deploy2.log"; then
+        ok "el segundo despliegue es idempotente (no crea enlaces nuevos y preserva el tema)."
     else
         bad "el segundo despliegue no fue idempotente."
         sed 's/^/    /' "$TMPROOT/deploy2.log" >&2
@@ -463,6 +459,23 @@ if have stow; then
     else
         bad "el backup de conflicto no tiene permisos 700 o manifiesto SHA-256."
     fi
+
+    theme_home="$TMPROOT/theme-home"
+    mkdir -p "$theme_home/.config/ghostty/themes"
+    printf 'background = #000000\n' >"$theme_home/.config/ghostty/themes/dankcolors"
+    if HOME="$theme_home" DOTFILES_BACKUP_ROOT="$TMPROOT/backups-theme" \
+        "$REPO_ROOT/scripts/deploy-dotfiles.sh" --apply --yes >"$TMPROOT/theme.log" 2>&1; then
+        if [[ -f "$theme_home/.config/ghostty/themes/dankcolors" &&
+            ! -L "$theme_home/.config/ghostty/themes/dankcolors" ]] &&
+            grep -qx 'background = #000000' "$theme_home/.config/ghostty/themes/dankcolors"; then
+            ok "el despliegue preserva un tema local de Ghostty existente."
+        else
+            bad "el despliegue sobrescribió o enlazó el tema local de Ghostty."
+        fi
+    else
+        bad "el despliegue con tema local existente falló."
+        sed 's/^/    /' "$TMPROOT/theme.log" >&2
+    fi
 else
     skipped "no se ejecutaron las pruebas de simulación y conflictos."
 fi
@@ -484,6 +497,8 @@ if have stow; then
         bad "--dry-run modificó el archivo existente."
     fi
     assert_no_path "$TMPROOT/backups-dry" "--dry-run no creó backup."
+    assert_no_path "$dry_home/.config/ghostty/themes/dankcolors" \
+        "--dry-run no creó el tema de respaldo de Ghostty."
 else
     skipped "no se ejecutó la prueba de --dry-run."
 fi
@@ -739,7 +754,7 @@ else
 fi
 
 printf '\n== Resumen ==\n'
-printf 'pasaron: %d, fallaron: %d, omitidas: %d\n' "$PASS" "$FAIL" "$SKIP"
+printf 'pasaron: %d, fallaron: %d, NOT TESTED: %d\n' "$PASS" "$FAIL" "$SKIP"
 if (( FAIL > 0 )); then
     exit 1
 fi
